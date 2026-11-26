@@ -55,7 +55,7 @@ function ActionToolbar({
           <Segmented
             value={selectedSolver}
             onChange={setSelectedSolver}
-            options={solverOptions.map((o) => ({ value: o.value, label: o.label }))}
+            options={solverOptions.map((o) => ({ value: o.value, label: o.label, title: o.title }))}
           />
         )}
         <DropdownMenu

@@ -63,6 +63,24 @@
       "pyodidePackages": []
     },
     {
+      "key": "stronggraph",
+      "label": "SG",
+      "backend": "stronggraph",
+      "description": "StrongGraph backend (flamapy-stronggraph, variplex): the graphs of strong dependencies and conflicts among the variable features (requires, excludes, at least one), with about seventy analyses of their hierarchy, conflicts, configuration and patterns.",
+      "repository": "https://github.com/flamapy/stronggraph_metamodel",
+      "preinstalled": true,
+      "available": true,
+      "native": false,
+      "note": "Pure Python: the graphs are computed with PySAT in the browser (the native Strong4VM engine is used where its library loads, which it cannot here).",
+      "wheels": [
+        "variplex",
+        "flamapy_stronggraph"
+      ],
+      "pyodidePackages": [
+        "python-sat"
+      ]
+    },
+    {
       "key": "sdd",
       "label": "SDD",
       "backend": "sdd",

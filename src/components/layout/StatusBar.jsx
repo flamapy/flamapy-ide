@@ -1,4 +1,5 @@
 /* eslint-disable react/prop-types */
+import { solverLabel } from "@flamapy/web-core";
 
 // Slim VSCode-style status bar. Accent blue normally, red when the model is
 // invalid. Left: ready/loading state + validity (click → Problems tab). Right:
@@ -61,7 +62,7 @@ function StatusBar({
         >
           {isWasm ? "In-browser" : "Remote API"}
         </button>
-        <span className="px-2 h-full flex items-center uppercase">{selectedSolver}</span>
+        <span className="px-2 h-full flex items-center">{selectedSolver ? solverLabel(selectedSolver) : null}</span>
       </div>
     </footer>
   );

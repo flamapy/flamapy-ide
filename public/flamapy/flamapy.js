@@ -203,6 +203,12 @@ process_uvl_file('uvlfile.uvl')
     return await this.pyodide.runPythonAsync(`get_feature_inclusion_probabilities()`);
   }
 
+  async getStrongGraph() {
+    this.requireValidModel();
+    const json = await this.pyodide.runPythonAsync(`json.dumps(get_strong_graph())`);
+    return JSON.parse(json);
+  }
+
   async getFeatureFlowMap(attributeName) {
     this.pyodide.globals.set("ffm_attribute", attributeName);
     return await this.pyodide.runPythonAsync(`get_feature_flow_map(ffm_attribute)`);

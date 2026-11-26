@@ -2,6 +2,7 @@ export { default as UVLEditor } from "./UVLEditor";
 export { default as FeatureModelVisualization } from "./FeatureModelVisualization";
 export { default as FeatureTree } from "./FeatureTree";
 export { default as FeatureFlowMap } from "./FeatureFlowMap";
+export { default as StrongGraphView } from "./StrongGraphView";
 export { default as Configuration } from "./Configuration";
 export { default as Question } from "./Question";
 export { default as Wizard } from "./Wizard";

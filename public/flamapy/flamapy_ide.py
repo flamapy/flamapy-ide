@@ -147,8 +147,17 @@ _EXTENSION_TO_BACKEND = {"pysat": "sat"}
 _NON_BACKEND_EXTENSIONS = {"fm", "configuration", "configurator"}
 
 
+# A plugin may prefix its facade method names to keep them apart from the core ones
+# (the strong graph plugin uses "sg_"); the prefix says nothing to the person using the IDE.
+_PLUGIN_NAME_PREFIXES = ("sg_",)
+
+
 def _humanize_operation(name: str) -> str:
     """A readable default label for an operation whose method name is snake_case."""
+    for prefix in _PLUGIN_NAME_PREFIXES:
+        if name.startswith(prefix) and len(name) > len(prefix):
+            name = name[len(prefix):]
+            break
     return name.replace('_', ' ').capitalize()
 
 
@@ -162,6 +171,8 @@ def _input_kind(inp) -> str:
     import typing
 
     origin = typing.get_origin(inp.type) or inp.type
+    if origin is typing.Literal:
+        return "enum"
     names_feature = (
         inp.name.endswith("_name") or inp.name.endswith("_names")
         or "feature" in inp.name or inp.name in ("variable", "variables")
@@ -203,6 +214,10 @@ def _input_spec(inp) -> dict:
     default = _json_safe(inp.default)
     if default is not None and not isinstance(default, (list, dict)):
         spec["default"] = default
+    if spec["kind"] == "enum":
+        import typing
+        spec["options"] = [{"value": str(v), "label": _humanize_operation(str(v).replace("atleastone", "at least one"))}
+                           for v in typing.get_args(inp.type)]
     return spec
 
 
@@ -218,6 +233,9 @@ def _catalog_from_discovery(dm: DiscoverMetamodels) -> dict:
     """
     plugins: dict[str, dict] = {}   # backend token -> {name, extension}
     operations = []
+    # A plugin may sort its operations into categories with a ``category`` class attribute
+    # (the menu shows them as sections); the descriptors do not carry it.
+    categories = {op.__name__: getattr(op, "category", None) for op in dm.get_operations()}
 
     def plugin_backend(plugin):
         try:
@@ -253,6 +271,7 @@ def _catalog_from_discovery(dm: DiscoverMetamodels) -> dict:
             "selectableBackend": bool(descriptor.selectable_backend),
             "inputs": [_input_spec(inp) for inp in descriptor.inputs],
             "doc": (descriptor.doc or "").strip(),
+            "group": categories.get(descriptor.operation) if backends else None,
         })
 
     catalog_plugins = [
@@ -406,6 +425,15 @@ def _result_view(name: str, result) -> dict:
     return {"kind": "text", "value": str(_cell(result))}
 
 
+# Errors a plugin raises to tell the person what is wrong with their input (the strong graph plugin's
+# engine raises SgError: "These decisions cannot go together: ..."). Anything else is a bug.
+_USER_ERROR_NAMES = ("SgError",)
+
+
+def _is_user_error(error: Exception) -> bool:
+    return any(cls.__name__ in _USER_ERROR_NAMES for cls in type(error).__mro__)
+
+
 def execute_facade_operation(
     name: str, args_json: str = "{}", with_data: bool = False, as_view: bool = False
 ):
@@ -424,7 +452,14 @@ def execute_facade_operation(
     if not callable(method):
         message = "Unknown operation '{}'.".format(name)
         return json.dumps({"kind": "text", "value": message} if as_view else message)
-    result = method(**args)
+    try:
+        result = method(**args)
+    except Exception as error:  # pylint: disable=broad-except
+        if not _is_user_error(error):
+            raise
+        # The analysis refused these inputs and says why, in words meant to be read: show them.
+        message = str(error)
+        return json.dumps({"kind": "text", "value": message} if as_view else message)
     if as_view:
         return json.dumps(_result_view(name, result))
     display = _serialize_facade_result(result)
@@ -575,6 +610,57 @@ def get_feature_flow_map(attribute_name: str):
             node["children"] = [build_node(child) for child in children]
         return node
     return build_node(fm.fm_model.root)
+
+def get_strong_graph():
+    """The strong graphs of the loaded model, for the "Strong graphs" view.
+
+    Returns the variable features (the nodes), the core and dead ones, the three graphs
+    (requires, excludes, at-least-one) in their complete form and in their reduced one
+    (skeleton and primitive links, which is what a person can read), and the atomic sets.
+    ``{"error": ...}`` when the model has no products (there is nothing to draw).
+    """
+    if not fm:
+        return None
+    from flamapy.core.exceptions import FlamaException
+    dm = DiscoverMetamodels()
+    sg = fm._backend_models.get("stronggraph")
+    try:
+        if sg is None:
+            sg = fm._backend_models["stronggraph"] = dm.use_transformation_m2m(fm.fm_model, "stronggraph")
+    except FlamaException as error:
+        return {"error": str(error)}
+
+    def pairs(table):
+        columns = list(table)
+        return [[a, b] for a, b in zip(table[columns[0]], table[columns[1]])]
+
+    def run(operation):
+        return pairs(dm.use_operation(sg, operation).get_result())
+
+    abstract = {f.name for f in fm.fm_model.get_features() if getattr(f, "is_abstract", False)}
+    atomic_sets = [sorted(group, key=list(sg.features).index) for group in sg.atomic_sets]
+    atomic_of = {f: i for i, group in enumerate(atomic_sets) for f in group}
+    alo = sg.at_least_one
+    return {
+        "name": sg.name,
+        "engine": sg.summary.get("engine", "strong4vm"),
+        "features": [
+            {"name": name, "status": status.value, "abstract": name in abstract, "atomicSet": atomic_of.get(name)}
+            for name, status in sg.features.items()
+        ],
+        "complete": {
+            "requires": [list(p) for p in sg.requires],
+            "excludes": [list(p) for p in sg.excludes],
+            "atleastone": None if alo is None else [list(p) for p in alo],
+        },
+        "reduced": {
+            "requires": run("StrongGraphSkeleton"),
+            "excludes": run("StrongGraphPrimitiveConflicts"),
+            "atleastone": None if alo is None else run("StrongGraphPrimitiveAtLeastOne"),
+        },
+        "atomicSets": atomic_sets,
+    }
+
 
 def execute_attribute_optimization(attributes_goals, backend='z3'):
     if backend == 'sat':

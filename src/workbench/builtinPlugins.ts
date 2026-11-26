@@ -3,6 +3,7 @@ import { flamapyEnginePlugin } from '@flamapy/plugin-flamapy-engine';
 import { graphViewPlugin } from '@flamapy/plugin-view-graph';
 import { chartsViewPlugin } from '@flamapy/plugin-view-charts';
 import { flowMapViewPlugin } from '@flamapy/plugin-view-flowmap';
+import { strongGraphViewPlugin } from '@flamapy/plugin-view-stronggraph';
 import { configuratorPlugin } from '@flamapy/plugin-configurator';
 
 /**
@@ -15,5 +16,6 @@ export const builtinPlugins: FlamapyPlugin[] = [
   graphViewPlugin,
   chartsViewPlugin,
   flowMapViewPlugin,
+  strongGraphViewPlugin,
   configuratorPlugin,
 ];

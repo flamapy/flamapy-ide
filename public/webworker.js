@@ -63,6 +63,8 @@ async function handleMessage(event) {
       const proxy = await self.flamapy.getFeatureInclusionProbabilities();
       results = proxy.toJs({ dict_converter: Object.fromEntries });
       if (proxy.destroy) proxy.destroy();
+    } else if (action === "getStrongGraph") {
+      results = await self.flamapy.getStrongGraph();
     } else if (action === "getFeatureFlowMap") {
       const proxy = await self.flamapy.getFeatureFlowMap(data);
       results = proxy.toJs({ dict_converter: Object.fromEntries });

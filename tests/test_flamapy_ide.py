@@ -218,3 +218,136 @@ def test_execute_facade_operation_as_view():
     assert metrics['kind'] == 'table' and metrics['columns'][:2] == ['Name', 'Documentation']
     assert view('satisfiable') == {'kind': 'text', 'value': 'True'}
     assert view('no_such_operation') == {'kind': 'text', 'value': "Unknown operation 'no_such_operation'."}
+
+
+# ---------------------------------------------------------------------------------------------
+# The StrongGraph backend (flamapy-stronggraph): the graphs of strong dependencies and conflicts.
+# ---------------------------------------------------------------------------------------------
+PHONE = './tests/test_models/phone.uvl'
+
+
+def _view(name, args=None):
+    return json.loads(execute_facade_operation(name, json.dumps(args or {}), False, True))
+
+
+def _catalog():
+    from public.flamapy.flamapy_ide import get_plugin_catalog
+    return json.loads(get_plugin_catalog())
+
+
+# Installing the plugin adds a solver backend and its operations, sorted in categories, and does not
+# turn the built-in structural operations into analyses that need a backend.
+def test_stronggraph_backend_is_in_the_catalog():
+    catalog = _catalog()
+    assert 'stronggraph' in [p['backend'] for p in catalog['plugins']]
+    operations = {op['method']: op for op in catalog['operations']}
+    sg = {m: op for m, op in operations.items() if m.startswith('sg_')}
+    assert len(sg) >= 60
+    assert all(op['backends'] == ['stronggraph'] and not op['structural'] for op in sg.values())
+    assert {op['group'] for op in sg.values()} == {
+        'Features', 'Hierarchy', 'Whole model', 'Conflicts', 'Configuration', 'Testing', 'Patterns'}
+    # structural operations stay structural (the plugin must not implement their core interfaces)
+    assert operations['atomic_sets']['structural'] and operations['atomic_sets']['backends'] == []
+    # the core interfaces it does implement are selectable, so the SG tab gets them too
+    assert 'stronggraph' in operations['core_features']['backends']
+    assert 'stronggraph' in operations['dead_features']['backends']
+    assert operations['core_features']['group'] is None
+
+
+def test_stronggraph_labels_drop_the_plugin_prefix():
+    operations = {op['method']: op for op in _catalog()['operations']}
+    assert operations['sg_atomic_sets']['label'] == 'Atomic sets'
+    assert operations['sg_feature_table']['label'] == 'Feature table'
+
+
+# Inputs of the operations become form fields: features, numbers and fixed choices (enum).
+def test_stronggraph_input_specs():
+    operations = {op['method']: op for op in _catalog()['operations']}
+    assert operations['sg_conflicts_of']['inputs'] == [
+        {'name': 'feature', 'kind': 'feature', 'label': 'Feature', 'required': True}]
+    graph = operations['sg_degree_distribution']['inputs'][0]
+    assert graph['kind'] == 'enum' and graph['default'] == 'requires'
+    assert [o['value'] for o in graph['options']] == ['requires', 'excludes', 'atleastone', 'skeleton']
+    assert {'value': 'atleastone', 'label': 'At least one'} in graph['options']
+    assert operations['sg_can_go_together']['inputs'][0]['kind'] == 'features'
+    # operations that need typed-in tables or several versions have no form here
+    for absent in ('sg_coverage', 'sg_teams', 'sg_compare', 'sg_growth', 'sg_subset'):
+        assert absent not in operations
+
+
+def test_stronggraph_operations_run_from_the_ide():
+    process_uvl_file(PHONE)
+    table = _view('sg_feature_table')
+    assert table['kind'] == 'table'
+    features = [row[table['columns'].index('Feature')] for row in table['rows']]
+    assert sorted(features) == sorted(['LCD', 'OLED', 'GPS', 'Fast Charge', 'Camera', 'Front', 'Back'])
+    # an operation with a feature input
+    conflicts = _view('sg_conflicts_of', {'feature': 'LCD'})
+    assert sorted(r[0] for r in conflicts['rows']) == ['Fast Charge', 'GPS', 'OLED']
+    # a fixed choice and a scalar
+    assert _view('sg_degree_distribution', {'graph': 'excludes', 'direction': 'in'})['kind'] == 'table'
+    assert _view('sg_depth')['kind'] == 'text'
+    # the core interfaces answer on the SG tab
+    assert _view('core_features', {'backend': 'stronggraph'})['rows'] == [['Phone'], ['Screen']]
+    assert _view('dead_features', {'backend': 'stronggraph'})['rows'] == []
+
+
+def test_stronggraph_atomic_sets_are_lists_of_features():
+    process_uvl_file(PHONE)
+    sets = json.loads(execute_facade_operation('sg_atomic_sets', '{}'))
+    assert isinstance(sets, list)
+    assert all(isinstance(group, list) for group in sets)
+
+
+# What the "Strong graphs" view draws.
+def test_get_strong_graph():
+    from public.flamapy.flamapy_ide import get_strong_graph
+    process_uvl_file(PHONE)
+    data = json.loads(json.dumps(get_strong_graph()))   # it has to be plain JSON
+    assert data['name'] == 'Phone'
+    assert data['engine'] in ('pysat', 'strong4vm')
+    status = {f['name']: f['status'] for f in data['features']}
+    assert status['Phone'] == 'core' and status['Screen'] == 'core' and status['GPS'] == 'variable'
+    assert ['GPS', 'OLED'] in data['complete']['requires']
+    assert ['Back', 'Camera'] in data['complete']['requires']
+    assert sorted(map(sorted, data['complete']['excludes'])) == sorted(
+        map(sorted, [['LCD', 'OLED'], ['Fast Charge', 'LCD'], ['GPS', 'LCD']]))
+    # the reduced graphs are subsets of the complete ones, and smaller where there is something implied
+    assert len(data['reduced']['requires']) <= len(data['complete']['requires'])
+    assert all(pair in data['complete']['requires'] or pair[::-1] in data['complete']['requires']
+               for pair in data['reduced']['requires'])
+    assert data['complete']['atleastone'] is not None and data['reduced']['atleastone'] is not None
+    for feature in data['features']:
+        assert {'name', 'status', 'abstract', 'atomicSet'} <= set(feature)
+
+
+def test_get_strong_graph_marks_atomic_sets_and_abstract_features():
+    from public.flamapy.flamapy_ide import get_strong_graph
+    process_uvl_file('./tests/test_models/uvlfile.uvl')
+    data = get_strong_graph()
+    assert data['atomicSets'] == [] and data['complete']['requires'] == [['B', 'C']]
+
+
+def test_get_strong_graph_of_a_model_with_no_products_is_an_error_message():
+    from public.flamapy.flamapy_ide import get_strong_graph
+    process_uvl_file('./tests/test_models/void.uvl')
+    data = get_strong_graph()
+    assert list(data) == ['error'] and 'no products' in data['error']
+
+
+# A model that changes is analysed again: the graphs are not stale.
+def test_get_strong_graph_follows_the_model():
+    from public.flamapy.flamapy_ide import get_strong_graph
+    process_uvl_file(PHONE)
+    first = get_strong_graph()
+    process_uvl_file('./tests/test_models/uvlfile.uvl')
+    assert get_strong_graph()['name'] != first['name']
+
+
+# An analysis that refuses its inputs says why, as text: not a stack trace.
+def test_stronggraph_refusals_are_shown_as_messages():
+    process_uvl_file(PHONE)
+    result = _view('sg_split_after', {'selected_features': ['GPS'], 'deselected_features': ['GPS']})
+    assert result['kind'] == 'text' and 'cannot go together' in result['value']
+    assert 'cannot go together' in execute_facade_operation(
+        'sg_split_after', json.dumps({'selected_features': ['GPS'], 'deselected_features': ['GPS']}))

@@ -53,6 +53,8 @@ public/flamapy/*.whl
 !public/flamapy/pyunigen-*.whl
 !public/flamapy/flamapy_sdd-*.whl
 !public/flamapy/pysdd-*.whl
+!public/flamapy/flamapy_stronggraph-*.whl
+!public/flamapy/variplex-*.whl
 
 # The served manifest carries versioned wheel filenames, so it too is a build
 # artifact: `make build-wheels` generates it from the tracked, version-less

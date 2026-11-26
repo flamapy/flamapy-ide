@@ -1,0 +1,16 @@
+{
+  "name": "@flamapy/plugin-view-stronggraph",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "description": "Strong graphs view: the requires, excludes and at-least-one graphs among the variable features of the model (needs the stronggraph backend).",
+  "dependencies": {
+    "@flamapy/ide-plugin-api": "*",
+    "@flamapy/plugin-flamapy-engine": "*",
+    "@flamapy/web-ui": "*"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0"
+  }
+}

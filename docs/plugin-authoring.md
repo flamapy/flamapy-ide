@@ -217,6 +217,37 @@ ctx.subscriptions.push(
 A **flamapy plugin** (Python) needs none of this: its operations come from its
 `OperationDescriptor`s, and every `Input` becomes a field of the same form.
 
+### A flamapy plugin that is a whole backend
+
+The strong graph plugin (`flamapy-stronggraph`, solver tab **SG**) is a complete example of a
+Python plugin with its own solver backend and a lot of operations. What it relies on:
+
+- **A backend appears by itself.** A plugin whose model extension is `stronggraph` is the
+  backend `stronggraph`; its tab is the upper-cased token unless `solverLabel()` in
+  `operationCatalog.js` says otherwise (`SG`). Its descriptors name `default_backend="stronggraph"`.
+  Operations of backends other than `sat`/`bdd`/`z3` are listed without being added to the
+  curated table (`OPERATION_UI`).
+- **Prefix the facade names** (`sg_depth`) so they cannot clash with core operations; the IDE drops
+  the prefixes listed in `_PLUGIN_NAME_PREFIXES` (`flamapy_ide.py`) from labels.
+- **Categories.** Give each operation class a `category = "Hierarchy"` attribute and the menu
+  shows sections (`Features, Hierarchy, Whole model, Conflicts, Configuration, Testing,
+  Patterns` come first, in that order). Operations without a category are put in *Features*.
+- **Fixed choices** are `Input(type=Literal["requires", "excludes"], ...)`, shown as a select.
+  Feature inputs are those named `feature`, `features`, `*_feature(s)`.
+- **Tables** are shown from a list of dicts: give the descriptor a `result_adapter` that turns
+  the plugin's own table type into one.
+- **Readable refusals.** An error class named in `_USER_ERROR_NAMES` (`SgError`) is shown as text
+  instead of a stack trace.
+- **Do not implement a core interface of a structural operation** (`AtomicSets`): the catalog
+  would count your plugin as a backend of it and stop listing it as structural.
+- **It must run in Pyodide.** No native libraries: the plugin brings an engine in pure Python/PySAT
+  (`FmToStrongGraph(backend="pysat")`), and uses the native one only where its library loads.
+- **Remote API.** The remote server does not know your operations: `runsRemotely()` keeps the
+  ones only a plugin provides in the browser.
+- **A view** is a separate IDE plugin (`@flamapy/plugin-view-stronggraph`) that registers while
+  the backend is installed (`catalog.installedBackends()`) and asks the worker for its data
+  (`getStrongGraph`).
+
 ## Ways to ship a plugin
 
 Both ways use the same contract and the same `FlamapyPlugin` object.

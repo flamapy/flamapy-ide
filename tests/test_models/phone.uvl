@@ -1,0 +1,19 @@
+features
+    Phone
+        mandatory
+            Screen
+                alternative
+                    LCD
+                    OLED
+        optional
+            GPS
+            "Fast Charge"
+            Camera
+                or
+                    Front
+                    Back
+
+constraints
+    GPS => OLED
+    "Fast Charge" => !LCD
+    Back | GPS => Camera

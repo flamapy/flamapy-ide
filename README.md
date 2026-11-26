@@ -36,11 +36,12 @@ FlamapyIDE is a web application for editing, visualizing, and performing Automat
 - **UVL editor** with syntax highlighting and real-time validation
 - **Graphical visualization** of the feature model tree and constraints
 - **Structural operations** (no solver needed): metrics, atomic sets, variation points, leaf features, max depth, estimated configurations, and more
-- **Automated analysis** via SAT, BDD, and Z3 solvers:
+- **Automated analysis** via SAT, BDD, and Z3 solvers, and **SG** (StrongGraph: the graphs of strong dependencies and conflicts among the features):
   - Satisfiability, configurations, dead/core/false-optional features, sampling, backbone, diagnosis, and more — the IDE only lists the operations each enabled solver supports
 - **Attribute optimization** (Z3): minimize/maximize numerical feature attributes
 - **Configuration-driven operations**: valid configuration, filter, commonality, diagnosis, and conflict, run against the configurator's current selection
 - **Metrics views**: configuration distribution chart, feature inclusion probability chart, and a feature flow map of attribute values
+- **Strong graphs view**: the requires, excludes and at-least-one graphs of the model, drawn and explorable
 - **Guided configurator**: step-by-step product configuration with validity checking
 - **Pluggable compute backend**: run analysis in-browser (default) or offload it to a remote [flamapy-rest](https://github.com/flamapy/flamapy_rest) API (configurable URL, default `rest.flamapy.org`)
 - **Import** feature models from Glencoe (`.gfm.json`), FeatureIDE (`.fide`/`.xml`), AFM (`.afm`), and JSON formats — converted to UVL automatically
@@ -119,8 +120,15 @@ Use the **View** section in the toolbar to switch between:
 | **Metrics > Config. Distribution** | Line chart showing how configurations distribute over feature counts, with descriptive statistics |
 | **Metrics > Feature Prob.** | Bar chart of feature inclusion probabilities (dead, optional, and core features highlighted) |
 | **Metrics > Feature Flow Map** | Tree map of a chosen numerical attribute's value across the feature hierarchy |
+| **Strong Graphs** | The three graphs of strong links among the variable features: *requires* (arrows), *excludes* (red lines) and *at least one* (green dashed lines) |
 
 > The Config. Distribution and Feature Prob. views require the BDD plugin to be installed (it is by default) and a valid model to be loaded.
+
+**Strong Graphs view** (needs the SG plugin, which is installed by default). The graphs are computed when the tab opens:
+
+- *Reduced* shows the skeleton of the requires graph and the primitive conflicts and at-least-one lines, which is what can be read; *Complete* shows every implied link (it opens on *Reduced* when the model has many). The checkboxes turn each graph on or off.
+- Nodes are the variable features. Those of the same atomic set (features that always go together) share a colour; dashed circles are abstract features. Core and dead features are in every product or in none, so they are listed in the side panel instead.
+- Hover a feature to dim all but its neighbours; click it to see what it requires, what requires it and what it excludes; drag to move it, scroll to zoom, **Fit** to recentre, and use the search box to find a feature.
 
 ---
 
@@ -141,7 +149,7 @@ Operations are grouped by what they need. Results appear in the **Output** panel
 | Estimated configurations | Upper-bound estimate of the configuration space |
 | Feature ancestors | Ancestors of a chosen feature |
 
-**Solver operations** — pick a solver (**SAT**, **BDD** and **Z3** come preinstalled; more can be installed in the Plugins view, under *flamapy plugins*) and an operation. The dropdown only lists operations the selected solver actually supports; when more than one solver implements an operation, the chosen solver is used as the backend.
+**Solver operations** — pick a solver (**SAT**, **BDD**, **Z3** and **SG** come preinstalled; more can be installed in the Plugins view, under *flamapy plugins*) and an operation. The dropdown only lists operations the selected solver actually supports; when more than one solver implements an operation, the chosen solver is used as the backend.
 
 | Operation | Solvers | Description |
 |-----------|---------|-------------|
@@ -163,6 +171,10 @@ Operations are grouped by what they need. Results appear in the **Output** panel
 | Attribute optimization | Z3 | Minimize/maximize numerical attributes (opens a dedicated goal modal) |
 
 > Operations that need an extra input (sampling size, a feature name, N) prompt for it before running.
+
+**SG operations** — with the **SG** solver selected, the menu lists about seventy analyses of the strong graphs, in sections: *Features* (core and dead features, the feature table, what requires or excludes a feature), *Hierarchy* (levels, depth, longest chain, atomic sets, skeleton, up- and down-sets, false-optional features…), *Whole model* (summary, consistency check, degree distribution), *Conflicts* (primitive conflicts, explanations, kernel…), *Configuration* (can these features go together? partial configurations, consequences of a choice…), *Testing* and *Patterns* (hubs, communities, power law, robustness…). Hover an entry for its description. Results are tables; an analysis that refuses its inputs says why. The analyses of how a model *evolves* between versions, and those that need a table typed in (teams, test samples), are in the Python plugin ([flamapy-stronggraph](https://github.com/flamapy/stronggraph_metamodel)) but have no form here.
+>
+> The graphs are computed with PySAT in the browser (there is no native Strong4VM in WebAssembly). Measured in the browser, a model of 100 features takes about a third of a second and one of 300 a few seconds; a dense model of 600 or more can take half a minute (use the Python plugin, whose native engine is much faster, for those). SG operations always run in the browser, even when the **Remote API** compute backend is selected, because the remote server does not host the plugin.
 
 **Configuration-driven operations** run from the **Configuration** panel against the configurator's current selection: Valid configuration, Filter, Commonality, Diagnosis, and Conflict.
 

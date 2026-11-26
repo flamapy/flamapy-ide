@@ -4,6 +4,7 @@ import {
   executeRestOperationWithConfig,
   loadBackend,
   loadRestUrl,
+  runsRemotely,
   saveBackend,
   saveRestUrl,
 } from '@flamapy/web-core';
@@ -139,7 +140,7 @@ export function createAnalysisService(options: {
 
     async runOperation(action: OperationAction) {
       const args = argsFor(action);
-      if (computeBackend === REST) {
+      if (computeBackend === REST && runsRemotely(action, args)) {
         return restResultView(action.label, await runRest(action, args));
       }
       const response = (await worker.call('executeFacadeOperation', {
@@ -152,7 +153,7 @@ export function createAnalysisService(options: {
 
     async runOperationData(action: OperationAction) {
       const args = argsFor(action);
-      if (computeBackend === REST) {
+      if (computeBackend === REST && runsRemotely(action, args)) {
         // The REST API returns the result itself: it is both what to show and the data.
         const result = await runRest(action, args);
         return { display: result, data: result };

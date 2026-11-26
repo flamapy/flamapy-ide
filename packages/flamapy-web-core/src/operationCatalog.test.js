@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  runsRemotely,
+  solverLabel,
   solverOptionsFromCatalog,
   installedBackends,
   structuralOperationsFromCatalog,
@@ -128,5 +130,69 @@ describe("analysisOperationsForSolver", () => {
 
   it("returns nothing when no solver is selected", () => {
     expect(analysisOperationsForSolver(catalog, null)).toEqual([]);
+  });
+});
+
+// A plugin with many operations sorts them into categories (the group the bridge reports).
+describe("a backend with categorised operations (stronggraph)", () => {
+  const sg = {
+    plugins: [
+      { backend: "sat", name: "pysat_metamodel", extension: "pysat" },
+      { backend: "stronggraph", name: "stronggraph_metamodel", extension: "stronggraph" },
+    ],
+    operations: [
+      { method: "core_features", operation: "CoreFeatures", structural: false, backends: ["sat", "stronggraph"], inputs: [] },
+      { method: "sg_depth", label: "Depth", operation: "StrongGraphDepth", structural: false, backends: ["stronggraph"], group: "Hierarchy", inputs: [] },
+      { method: "sg_levels", label: "Levels", operation: "StrongGraphLevels", structural: false, backends: ["stronggraph"], group: "Hierarchy", inputs: [] },
+      { method: "sg_conflicts_of", label: "Conflicts of", operation: "StrongGraphConflictsOf", structural: false, backends: ["stronggraph"], group: "Conflicts",
+        inputs: [{ name: "feature", kind: "feature", required: true }] },
+      { method: "sg_feature_table", label: "Feature table", operation: "StrongGraphFeatureTable", structural: false, backends: ["stronggraph"], group: "Features", inputs: [] },
+      { method: "sg_degree_distribution", label: "Degree distribution", operation: "StrongGraphDegreeDistribution", structural: false, backends: ["stronggraph"], group: "Patterns",
+        inputs: [{ name: "graph", kind: "enum", default: "requires", options: [{ value: "requires", label: "Requires" }] }] },
+    ],
+  };
+
+  it("labels the tab SG, not STRONGGRAPH, and keeps the other labels", () => {
+    expect(solverLabel("stronggraph")).toBe("SG");
+    expect(solverLabel("sat")).toBe("SAT");
+    expect(solverOptionsFromCatalog(sg).map((o) => o.label)).toEqual(["SAT", "SG"]);
+    expect(solverOptionsFromCatalog(sg)[1].title).toMatch(/StrongGraph/);
+  });
+
+  it("lists the operations in category sections, built-ins first inside Features", () => {
+    const menu = analysisOperationsForSolver(sg, "stronggraph");
+    const outline = menu.map((o) => (o.type === "section" ? `# ${o.label}` : o.method));
+    expect(outline).toEqual([
+      "# Features", "core_features", "sg_feature_table",
+      "# Hierarchy", "sg_depth", "sg_levels",
+      "# Conflicts", "sg_conflicts_of",
+      "# Patterns", "sg_degree_distribution",
+    ]);
+  });
+
+  it("carries the form fields of an operation, enum ones included", () => {
+    const menu = analysisOperationsForSolver(sg, "stronggraph");
+    expect(menu.find((o) => o.method === "sg_conflicts_of").inputs[0]).toMatchObject({ kind: "feature", required: true });
+    expect(menu.find((o) => o.method === "sg_degree_distribution").inputs[0].kind).toBe("enum");
+  });
+
+  it("leaves the menus of the built-in solvers flat, as before", () => {
+    const menu = analysisOperationsForSolver(sg, "sat");
+    expect(menu.some((o) => o.type === "section")).toBe(false);
+  });
+});
+
+describe("runsRemotely", () => {
+  it("offloads what the core solvers do, and structural operations", () => {
+    expect(runsRemotely({ backends: ["sat", "bdd"] })).toBe(true);
+    expect(runsRemotely({ backends: ["bdd", "stronggraph"] })).toBe(true);
+    expect(runsRemotely({ backends: [] })).toBe(true);
+    expect(runsRemotely({})).toBe(true);
+  });
+
+  it("keeps in the browser what only a plugin does, or is run with a plugin as its backend", () => {
+    expect(runsRemotely({ backends: ["stronggraph"] })).toBe(false);
+    expect(runsRemotely({ backends: ["sat", "stronggraph"] }, { backend: "stronggraph" })).toBe(false);
+    expect(runsRemotely({ backends: ["sat", "stronggraph"] }, { backend: "sat" })).toBe(true);
   });
 });

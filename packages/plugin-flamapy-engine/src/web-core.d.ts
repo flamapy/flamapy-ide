@@ -45,7 +45,9 @@ declare module '@flamapy/web-core' {
     args?: Record<string, unknown>;
   }): Promise<unknown>;
 
-  export function solverOptionsFromCatalog(catalog: unknown): Array<{ value: string; label: string }>;
+  export function solverOptionsFromCatalog(catalog: unknown): Array<{ value: string; label: string; title?: string }>;
+  export function solverLabel(backend: string): string;
+  export function runsRemotely(action: unknown, args?: Record<string, unknown>): boolean;
   export function installedBackends(catalog: unknown): string[];
   export function structuralOperationsFromCatalog(catalog: unknown): unknown[];
   export function analysisOperationsForSolver(catalog: unknown, solver: string): unknown[];

@@ -103,7 +103,7 @@ const DropdownMenu = ({
 
       {isOpen && (
         <div
-          className="fixed bg-white dark:bg-gray-800 border border-black/10 dark:border-white/10 rounded-md shadow-lg z-50 py-1 overflow-hidden"
+          className="fixed bg-white dark:bg-gray-800 border border-black/10 dark:border-white/10 rounded-md shadow-lg z-50 py-1 overflow-y-auto max-h-[70vh]"
           style={{
             top: menuStyle?.top ?? 0,
             left: menuStyle?.left ?? 0,

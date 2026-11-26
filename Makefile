@@ -9,7 +9,9 @@ FLAMAPY_WHEELS_DIR = public/flamapy
 # release bundle for the version pinned in ./flamapy.version (that script resolves the
 # version itself, so no FLAMAPY_VERSION is needed in this Makefile).
 # Note: flamapy-configurator has no release bundle; its wheel is vendored in
-# public/flamapy/ and must be updated manually when a release is made.
+# public/flamapy/ and must be updated manually when a release is made. So are the wheels of
+# the StrongGraph backend (flamapy_stronggraph and variplex, whose pure-Python build has no
+# native engine): neither is on PyPI nor in the release bundle.
 
 # Third-party pure-python deps required by flamapy plugins. These are not part of the
 # flamapy release bundle, so they are fetched from PyPI (binary first, else built from
