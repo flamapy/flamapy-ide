@@ -9,6 +9,7 @@ from flamapy.metamodels.fm_metamodel.transformations import GlencoeReader, AFMRe
 from flamapy.metamodels.configurator_metamodel.transformation import FmToConfigurator
 from flamapy.metamodels.fm_metamodel.operations import FMLanguageLevel
 from flamapy.metamodels.fm_metamodel.models import AttributeType
+from flamapy.metamodels.configuration_metamodel.models import Configuration
 
 try:
     from flamapy.metamodels.z3_metamodel.transformations import FmToZ3
@@ -125,6 +126,174 @@ def get_language_level(fm: FLAMAFeatureModel):
     return "{}{}".format(major_level, minors_suffix)
 
 
+# ---------------------------------------------------------------------------
+# Plugin capability catalog + runtime plugin installation
+#
+# The IDE builds its solver tabs and operations menus from the *installed*
+# flamapy plugins instead of a hardcoded table, so a plugin installed at runtime
+# (see install_plugin) surfaces its solver and operations with no IDE code change.
+# All derivation happens here, against the shipped flamapy wheels — the framework
+# itself is untouched.
+# ---------------------------------------------------------------------------
+
+# Backend token (what the facade's ``backend=`` kwarg and the UI tabs use) derived
+# from a plugin's model extension. Only ``pysat`` differs from its token ("sat");
+# the facade encodes the same one-off as ``_BACKEND_ALIAS = {"sat": "pysat"}``.
+_EXTENSION_TO_BACKEND = {"pysat": "sat"}
+
+# Extensions that are not selectable analysis backends: the base feature model
+# (structural operations run on it directly) and configuration models (their
+# operations need a configuration input and are driven from the config panel).
+_NON_BACKEND_EXTENSIONS = {"fm", "configuration", "configurator"}
+
+
+def _humanize_operation(name: str) -> str:
+    """A readable default label for an operation whose method name is snake_case."""
+    return name.replace('_', ' ').capitalize()
+
+
+def _input_kind(inp) -> str:
+    """Map a framework Input to the IDE's InputSpec kind (see @flamapy/ide-plugin-api).
+
+    The framework does not tag an input as "a feature name", so features are inferred
+    from a name convention; everything else follows the Python type. Unknown types fall
+    back to a text field.
+    """
+    import typing
+
+    origin = typing.get_origin(inp.type) or inp.type
+    names_feature = (
+        inp.name.endswith("_name") or inp.name.endswith("_names")
+        or "feature" in inp.name or inp.name in ("variable", "variables")
+    )
+    if inp.type is bool:
+        return "boolean"
+    if inp.type is int:
+        return "integer"
+    if inp.type is float:
+        return "number"
+    if origin in (list, tuple, set, frozenset):
+        return "features" if names_feature else "string"
+    if names_feature:
+        return "feature"
+    return "string"
+
+
+def _json_safe(value):
+    """Plain JSON data for a facade result: containers recursed, other objects as str."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_json_safe(v) for v in value]
+    return str(value)
+
+
+def _input_spec(inp) -> dict:
+    """One InputSpec for the IDE's input form, from a framework Input."""
+    spec = {
+        "name": inp.name,
+        "kind": _input_kind(inp),
+        "label": _humanize_operation(inp.name),
+        "required": bool(inp.required),
+    }
+    default = _json_safe(inp.default)
+    if default is not None and not isinstance(default, (list, dict)):
+        spec["default"] = default
+    return spec
+
+
+def _catalog_from_discovery(dm: DiscoverMetamodels) -> dict:
+    """Build the plugin/operation catalog from a discovery instance.
+
+    Returns ``{plugins: [...], operations: [...]}`` where each operation carries the
+    backend tokens that implement it (derived, since the descriptor's ``backends``
+    field is not populated in flamapy 2.6). Only analysis operations ('operation'
+    kind, no configuration input) are included; producers, transformers and
+    configuration-driven operations are surfaced through their own dedicated UI. Operations
+    taking a file input are left out too: a server path means nothing in the browser.
+    """
+    plugins: dict[str, dict] = {}   # backend token -> {name, extension}
+    operations = []
+
+    def plugin_backend(plugin):
+        try:
+            extension = plugin.get_extension()
+        except Exception:
+            return None
+        if not extension or extension in _NON_BACKEND_EXTENSIONS:
+            return None
+        return _EXTENSION_TO_BACKEND.get(extension, extension), extension
+
+    for name, descriptor in dm.available_operations().items():
+        if descriptor.kind != 'operation':
+            continue
+        if any(inp.kind in ('configuration', 'file') for inp in descriptor.inputs):
+            continue
+
+        backends = []
+        for plugin in dm.get_plugins_with_operation(descriptor.operation):
+            resolved = plugin_backend(plugin)
+            if resolved is None:
+                continue
+            token, extension = resolved
+            backends.append(token)
+            plugins.setdefault(token, {"name": plugin.name, "extension": extension})
+
+        backends = sorted(set(backends))
+        operations.append({
+            "method": name,
+            "operation": descriptor.operation,
+            "label": _humanize_operation(name),
+            "structural": len(backends) == 0,
+            "backends": backends,
+            "selectableBackend": bool(descriptor.selectable_backend),
+            "inputs": [_input_spec(inp) for inp in descriptor.inputs],
+            "doc": (descriptor.doc or "").strip(),
+        })
+
+    catalog_plugins = [
+        {"backend": token, "name": info["name"], "extension": info["extension"]}
+        for token, info in sorted(plugins.items())
+    ]
+    return {"plugins": catalog_plugins, "operations": operations}
+
+
+def get_plugin_catalog():
+    """JSON capability catalog of the installed plugins, for the IDE to build its UI."""
+    return json.dumps(_catalog_from_discovery(DiscoverMetamodels()))
+
+
+def refresh_plugins():
+    """Re-scan installed plugins and re-init the facade so new operations are callable.
+
+    The actual ``micropip.install`` of a plugin wheel happens on the JS side (see
+    flamapy.js), where the async loader lives. This performs the Python-side
+    re-initialisation the frozen facade needs afterwards, and returns the refreshed
+    catalog so the worker can hand the UI the new surface.
+    """
+    import importlib
+    from flamapy.interfaces.python import flamapy_feature_model as _ffm
+
+    importlib.invalidate_caches()
+    # Rebuild the module-level discovery the facade + producers share, then re-run the
+    # installer so the new operations are added as methods on the FLAMAFeatureModel
+    # class. Methods live on the class, so the existing ``fm`` instance sees them and
+    # its loaded model is preserved.
+    _ffm._DISCOVERY = DiscoverMetamodels()
+    _ffm._install_operations(_ffm.FLAMAFeatureModel)
+    # The loaded instance carries its own discovery (built at construction, before the
+    # new plugin existed); re-scan it too so new backends/transformations resolve, and
+    # drop its cached fm->backend models so they rebuild against the new plugin set.
+    if fm is not None:
+        fm.discover_metamodel.reload()
+        fm._backend_models = {}
+    return get_plugin_catalog()
+
+
 def _facade_display_item(item):
     """Render a single result item as a readable one-line string."""
     if isinstance(item, dict):
@@ -134,6 +303,12 @@ def _facade_display_item(item):
     return str(item)
 
 
+_NOT_COMPUTED = (
+    "The operation could not be computed. The required plugin may be "
+    "unavailable or the operation may not be supported for this model."
+)
+
+
 def _serialize_facade_result(result):
     """JSON-serialize any facade result for display in the IDE output panel.
 
@@ -141,10 +316,7 @@ def _serialize_facade_result(result):
     plugin or unsupported model); that is surfaced as a readable message.
     """
     if result is None:
-        return json.dumps(
-            "The operation could not be computed. The required plugin may be "
-            "unavailable or the operation may not be supported for this model."
-        )
+        return json.dumps(_NOT_COMPUTED)
     if isinstance(result, bool) or isinstance(result, (int, float, str)):
         return json.dumps(result)
     if isinstance(result, dict):
@@ -156,18 +328,109 @@ def _serialize_facade_result(result):
     return json.dumps(str(result))
 
 
-def execute_facade_operation(name: str, args_json: str = "{}"):
+def _cell(value):
+    """One table cell: scalars as they are, collections joined, other objects as text."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else str(value)
+    if isinstance(value, dict):
+        return ", ".join("{}: {}".format(k, _cell(v)) for k, v in value.items())
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return ", ".join(str(_cell(v)) for v in value)
+    return str(value)
+
+
+def _is_selection(value) -> bool:
+    """A configuration given as a plain {feature: selected} dict (e.g. sampling's results)."""
+    return isinstance(value, dict) and bool(value) and all(isinstance(v, bool) for v in value.values())
+
+
+def _configuration_view(configuration) -> dict:
+    """A configuration as selected / deselected feature names (typed ones as `name = value`),
+    in the model's feature order."""
+    elements = configuration.elements if isinstance(configuration, Configuration) else configuration
+    order = {}
+    if fm is not None:
+        order = {feature.name: i for i, feature in enumerate(fm.fm_model.get_features())}
+    selected, deselected = [], []
+    for element, value in sorted(elements.items(), key=lambda item: order.get(str(item[0]), len(order))):
+        if value is False:
+            deselected.append(str(element))
+        elif value is True or value is None:
+            selected.append(str(element))
+        else:
+            selected.append("{} = {}".format(element, value))
+    view = {"selected": selected}
+    if deselected:
+        view["deselected"] = deselected
+    return view
+
+
+def _records_table(records, names=None) -> dict:
+    """A table of dict records, a column per key (first-seen order); `names` adds a Name column."""
+    keys = list(dict.fromkeys(key for record in records for key in record))
+    columns = [_humanize_operation(str(k)) for k in keys]
+    rows = [[_cell(record.get(key)) for key in keys] for record in records]
+    if names is not None:
+        columns = ["Name", *columns]
+        rows = [[str(name), *row] for name, row in zip(names, rows)]
+    return {"kind": "table", "columns": columns, "rows": rows}
+
+
+def _result_view(name: str, result) -> dict:
+    """A facade result as an OperationResult (see @flamapy/ide-plugin-api), so the IDE
+    shows flamapy's operations with the same views as plugin operations: configurations,
+    tables, or text."""
+    if result is None:
+        return {"kind": "text", "value": _NOT_COMPUTED}
+    if isinstance(result, Configuration):
+        return {"kind": "configuration", **_configuration_view(result)}
+    if isinstance(result, dict):
+        if result and all(isinstance(v, dict) for v in result.values()):
+            return _records_table(list(result.values()), names=list(result))
+        return {
+            "kind": "table",
+            "columns": ["Name", _humanize_operation(name)],
+            "rows": [[str(k), _cell(v)] for k, v in result.items()],
+        }
+    if isinstance(result, (list, set, frozenset)):
+        items = list(result)
+        if items and all(isinstance(i, Configuration) or _is_selection(i) for i in items):
+            return {"kind": "configurations",
+                    "configurations": [_configuration_view(i) for i in items]}
+        if items and all(isinstance(i, dict) for i in items):
+            return _records_table(items)
+        return {"kind": "table", "columns": [_humanize_operation(name)],
+                "rows": [[_cell(i)] for i in items]}
+    return {"kind": "text", "value": str(_cell(result))}
+
+
+def execute_facade_operation(
+    name: str, args_json: str = "{}", with_data: bool = False, as_view: bool = False
+):
     """Run any FLAMAFeatureModel facade method by name and JSON-serialize its result.
 
     ``args_json`` is a JSON object whose keys are forwarded as keyword arguments
     (e.g. {"backend": "sat"}). The facade hides backend selection and result
     post-processing, so this single dispatcher replaces the per-backend routing.
+
+    With ``with_data`` the result is ``{"display": <as without>, "data": <the raw
+    result as plain JSON>}``, so IDE plugins get structured results, not display text.
+    With ``as_view`` it is an OperationResult for the IDE's output panel.
     """
     args = json.loads(args_json) if args_json else {}
     method = getattr(fm, name, None)
     if not callable(method):
-        return json.dumps("Unknown operation '{}'.".format(name))
-    return _serialize_facade_result(method(**args))
+        message = "Unknown operation '{}'.".format(name)
+        return json.dumps({"kind": "text", "value": message} if as_view else message)
+    result = method(**args)
+    if as_view:
+        return json.dumps(_result_view(name, result))
+    display = _serialize_facade_result(result)
+    if not with_data:
+        return display
+    return json.dumps({"display": json.loads(display), "data": _json_safe(result)})
 
 
 def execute_facade_operation_with_config(

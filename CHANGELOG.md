@@ -1,5 +1,33 @@
 # Changelog
 
+## [3.0.0](https://github.com/flamapy/flamapy-ide/compare/v2.6.0...v3.0.0) (2026-12-18)
+
+Bundles flamapy 2.6.0. Releases 2.x were published from tags only and have no entries here; see the [GitHub releases](https://github.com/flamapy/flamapy-ide/releases).
+
+
+### Features
+
+* Plugin workbench: a versioned IDE plugin API (`@flamapy/ide-plugin-api`) with a plugin host, manifests (authors, repository, license, logo, citation), views, menu items and operations contributed by plugins ([4edeec3](https://github.com/flamapy/flamapy-ide/commit/4edeec33e4104dabe660eb5cddfc8d8860e4f6eb))
+* Plugins view to browse, install and enable plugins, showing each plugin's version and attribution ([4edeec3](https://github.com/flamapy/flamapy-ide/commit/4edeec33e4104dabe660eb5cddfc8d8860e4f6eb), [b2ac1d8](https://github.com/flamapy/flamapy-ide/commit/b2ac1d8afb798327ae30efaf3b92ddba8ced7494))
+* Flamapy plugins managed in the Plugins view; the SAT, BDD and Z3 solvers come preinstalled and work like any other plugin ([fbdfa58](https://github.com/flamapy/flamapy-ide/commit/fbdfa58a47ec503a58025a72e447a819161d4804))
+* sharpSAT and SDD plugins, installable at runtime ([f9b9d65](https://github.com/flamapy/flamapy-ide/commit/f9b9d6567953bd2066957228d958f70db0cb5df3), [fad7290](https://github.com/flamapy/flamapy-ide/commit/fad7290eb2384ca799aa20defc57e309c3762192))
+* Flamapy wheels downloaded from the flamapy release, so the bundled version is pinned in `flamapy.version` ([db55c9f](https://github.com/flamapy/flamapy-ide/commit/db55c9fafaef230a848a58a382a4296a1ba35a23))
+* Side panels that plugins can fill, opened from the activity bar, one per side and movable by the user ([bc198b3](https://github.com/flamapy/flamapy-ide/commit/bc198b3bf7bdcc17d825d4ef19b5032ab01819c0))
+* Operation results shown in the shell's result views (tables, configurations, copy to clipboard) ([e07156b](https://github.com/flamapy/flamapy-ide/commit/e07156b41e204287e58ad39c87815d501608e3fd))
+* The analysis engine, graph view, charts, feature flow map and interactive configurator are now plugins ([8ede82a](https://github.com/flamapy/flamapy-ide/commit/8ede82a6223945b94007b3e480ef1899dc45dfce), [4e2d116](https://github.com/flamapy/flamapy-ide/commit/4e2d116ac0196d694a83a116a8e8b3a090606862), [76995ea](https://github.com/flamapy/flamapy-ide/commit/76995ea0747023fbc1b0818a70dc38e75b867af4), [8f55191](https://github.com/flamapy/flamapy-ide/commit/8f55191e2fe57bf929e9fee0c700e9727387c77f))
+* Experimental loading of remote plugins from their own repositories ([c0a91fe](https://github.com/flamapy/flamapy-ide/commit/c0a91fe9759fbd022ebd6d4d65e72eb4348c9e65))
+* Plugin authoring guide (`docs/plugin-authoring.md`) ([aaace57](https://github.com/flamapy/flamapy-ide/commit/aaace57be7368f76462826592349e514473c43d0))
+* Ask before restoring the model cached by a previous session, with a preview of it ([599fc41](https://github.com/flamapy/flamapy-ide/commit/599fc41aa3a9a116291e406bee661231ecad74b9))
+
+
+### Bug Fixes
+
+* Keep open dropdown menus above other dropdown buttons ([1abf5e2](https://github.com/flamapy/flamapy-ide/commit/1abf5e21ad7f48c1fe69fa4dbe60415d47211710))
+* Attribute optimization appears in the Analysis menu only while the Analysis Charts plugin is active, instead of failing with an unregistered command ([ae6a1af](https://github.com/flamapy/flamapy-ide/commit/ae6a1afb9cd165ade4824bc812fdceec75ced5ce))
+* Activate the built-in plugins only once under React StrictMode ([26ade11](https://github.com/flamapy/flamapy-ide/commit/26ade118c00cf770385093bc900ac13c3432cebd))
+* Docker image: copy the npm workspaces before `npm ci` ([3baf369](https://github.com/flamapy/flamapy-ide/commit/3baf369a8f031d35a588d5998c55ee16ffb28027))
+* Resolve the open Dependabot alerts at the time ([d210e8b](https://github.com/flamapy/flamapy-ide/commit/d210e8b155ecdfacf7ce7023440c7a6c1dacd70a))
+
 ## [1.4.0](https://github.com/flamapy/flamapy-ide/compare/v1.3.0...v1.4.0) (2025-05-29)
 
 

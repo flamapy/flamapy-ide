@@ -1,11 +1,27 @@
 /* eslint-disable no-undef */
 importScripts("flamapy/flamapy.js");
+// The page passes the user's flamapy plugin choices ({key: installed}) in the URL:
+// webworker.js?plugins=<JSON>. Without them, the preinstalled plugins boot.
+function pluginChoices() {
+  try {
+    return JSON.parse(new URLSearchParams(self.location.search).get("plugins") || "{}");
+  } catch {
+    return {};
+  }
+}
+
 async function loadFlamapyWorker() {
   self.flamapy = new Flamapy();
-  await self.flamapy.loadFlamapy();
+  await self.flamapy.loadFlamapy(pluginChoices());
 }
 let flamapyReadyPromise = loadFlamapyWorker()
-  .then(() => self.postMessage({ status: "loaded", pluginsConfig: self.flamapy.getPluginsConfig() }))
+  .then(async () =>
+    self.postMessage({
+      status: "loaded",
+      pluginsConfig: self.flamapy.getPluginsConfig(),
+      pluginCatalog: await self.flamapy.getPluginCatalog(),
+    })
+  )
   .catch((exception) => self.postMessage({ status: "error", exception }));
 
 async function handleMessage(event) {
@@ -17,6 +33,10 @@ async function handleMessage(event) {
       results = await self.flamapy.validateModel(data);
     } else if (action === "getModelInformation") {
       results = await self.flamapy.getModelInformation();
+    } else if (action === "getPluginCatalog") {
+      results = await self.flamapy.getPluginCatalog();
+    } else if (action === "installPlugin") {
+      results = await self.flamapy.installPlugin(data);
     } else if (action === "executeFacadeOperation") {
       results = await self.flamapy.executeFacadeOperation(data);
     } else if (action === "executeFacadeOperationWithConfig") {

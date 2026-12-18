@@ -9,7 +9,16 @@ class Flamapy {
     this.pluginsConfig = null;
   }
 
-  async loadFlamapy() {
+  // Which flamapy plugins boot: the ones the user installed, plus the preinstalled ones
+  // the user hasn't removed. `choices` maps plugin key -> installed (true/false) and only
+  // records the user's decisions; plugins without a decision follow `preinstalled`.
+  static bootPlugins(config, choices = {}) {
+    return config.plugins.filter(
+      (plugin) => plugin.available !== false && (choices[plugin.key] ?? plugin.preinstalled === true)
+    );
+  }
+
+  async loadFlamapy(choices = {}) {
     const [pythonFile, configResponse] = await Promise.all([
       fetch("flamapy/flamapy_ide.py"),
       fetch("flamapy/plugins.conf.json"),
@@ -19,27 +28,21 @@ class Flamapy {
     const pyodideInstance = await loadPyodide({ indexURL: "pyodide" });
     await pyodideInstance.loadPackage("micropip");
 
-    // Load pyodide_packages declared by enabled plugins (e.g. python-sat)
-    const pyodidePackages = [];
-    for (const [, plugin] of Object.entries(this.pluginsConfig.plugins)) {
-      if (plugin.enabled && plugin.pyodide_packages) {
-        pyodidePackages.push(...plugin.pyodide_packages);
-      }
-    }
+    const plugins = Flamapy.bootPlugins(this.pluginsConfig, choices);
+    this.bootedPlugins = plugins.map((plugin) => plugin.key);
+
+    // Packages Pyodide serves itself (e.g. python-sat), then the wheels: core + plugins.
+    const pyodidePackages = plugins.flatMap((plugin) => plugin.pyodidePackages ?? []);
     if (pyodidePackages.length > 0) {
       await pyodideInstance.loadPackage(pyodidePackages);
     }
-
-    // Build the micropip install list: core wheels + enabled plugin wheels
-    const allWheels = [...this.pluginsConfig.core.wheels];
-    for (const [, plugin] of Object.entries(this.pluginsConfig.plugins)) {
-      if (plugin.enabled) {
-        allWheels.push(...plugin.wheels);
-      }
-    }
+    const allWheels = [
+      ...this.pluginsConfig.core.wheels,
+      ...plugins.flatMap((plugin) => plugin.wheels),
+    ];
 
     const installStatements = allWheels
-      .map((w) => `await micropip.install("flamapy/${w}", deps=False)`)
+      .map((w) => `await micropip.install(${JSON.stringify(Flamapy.wheelRef(w))}, deps=False)`)
       .join("\n");
 
     await pyodideInstance.runPythonAsync(`
@@ -53,8 +56,44 @@ ${installStatements}
     this.pyodide = pyodideInstance;
   }
 
+  // A served wheel ("flamapy/<file>") or an absolute URL as is.
+  static wheelRef(wheel) {
+    return wheel.includes("://") ? wheel : `flamapy/${wheel}`;
+  }
+
+  // The plugins.conf.json the worker booted from, plus which plugins it installed.
   getPluginsConfig() {
-    return this.pluginsConfig;
+    return { ...this.pluginsConfig, bootedPlugins: this.bootedPlugins };
+  }
+
+  // Capability catalog (solver backends + analysis/structural operations) derived
+  // from the installed flamapy plugins. The IDE builds its solver tabs and
+  // operation menus from this instead of a hardcoded table, so a plugin installed
+  // at runtime (installPlugin) surfaces without any IDE code change.
+  async getPluginCatalog() {
+    const json = await this.pyodide.runPythonAsync(`get_plugin_catalog()`);
+    return JSON.parse(json);
+  }
+
+  // Install one plugin's wheels at runtime and return the refreshed catalog.
+  // `wheelRefs` are micropip targets: a bundled path ("flamapy/<name>-<ver>.whl")
+  // or an absolute URL. `deps=False` mirrors loadFlamapy, so the caller must list
+  // every dependency wheel; `pyodidePackages` covers native packages served by
+  // Pyodide (e.g. python-sat).
+  async installPlugin(data) {
+    const { wheelRefs = [], pyodidePackages = [] } = data || {};
+    await this.pyodide.loadPackage("micropip");
+    if (pyodidePackages.length > 0) {
+      await this.pyodide.loadPackage(pyodidePackages);
+    }
+    this.pyodide.globals.set("wheel_refs", JSON.stringify(wheelRefs));
+    await this.pyodide.runPythonAsync(`
+import micropip, json
+for _ref in json.loads(wheel_refs):
+    await micropip.install(_ref, deps=False)
+`);
+    const catalog = await this.pyodide.runPythonAsync(`refresh_plugins()`);
+    return JSON.parse(catalog);
   }
 
   // Lets the main thread interrupt a running Python operation (SIGINT) via a
@@ -102,8 +141,12 @@ process_uvl_file('uvlfile.uvl')
     this.requireValidModel();
     this.pyodide.globals.set("facade_method", action.method);
     this.pyodide.globals.set("facade_args", JSON.stringify(action.args || {}));
+    // withData: {display, data} instead of display text only (for IDE plugins).
+    this.pyodide.globals.set("facade_with_data", Boolean(action.withData));
+    // asView: an OperationResult (table, configurations, ...) for the output panel.
+    this.pyodide.globals.set("facade_as_view", Boolean(action.asView));
     const result = await this.pyodide.runPythonAsync(
-      `execute_facade_operation(facade_method, facade_args)`
+      `execute_facade_operation(facade_method, facade_args, facade_with_data, facade_as_view)`
     );
     return { label: action.label, result };
   }

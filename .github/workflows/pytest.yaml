@@ -22,19 +22,24 @@ jobs:
           python-version: "3.11"
 
       # The flamapy wheels served to the browser are not tracked in git (see
-      # .gitignore); regenerate them from flamapy.version so the tests run
-      # against the same artifacts the browser loads.
+      # .gitignore); regenerate them so the tests run against the same artifacts
+      # the browser loads. The flamapy-authored wheels come from the flamapy GitHub
+      # release bundle; GITHUB_TOKEN lifts the API rate limit.
       - name: Build flamapy wheels
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: make build-wheels
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip setuptools wheel
           # Install the exact flamapy wheels served to the browser (not a PyPI
-          # pin), so the tests run against the shipped artifacts. The z3_solver
-          # wheel is WASM-only and cannot install natively, so it is excluded;
-          # the native z3-solver comes from requirements.txt instead.
-          pip install --no-deps $(ls public/flamapy/*.whl | grep -v 'wasm')
+          # pin), so the tests run against the shipped artifacts: the core and the
+          # plugins booted by default, as listed in plugins.conf.json. Optional
+          # plugins (SDD, #SAT) are left out: their native deps only ship as WASM
+          # wheels, and flamapy imports every installed plugin. WASM wheels are
+          # skipped too; native z3-solver/python-sat come from requirements.txt.
+          pip install --no-deps $(python scripts/default_boot_wheels.py)
           # Native solver backends + test tooling (python-sat, z3-solver, pytest).
           pip install -r requirements.txt
 
