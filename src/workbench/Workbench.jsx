@@ -46,6 +46,7 @@ import { StatusBarSlot } from "./slots/StatusBarSlot";
 import { SidebarSlot } from "./slots/SidebarSlot";
 import { ViewOutlet } from "./slots/ViewOutlet";
 import { ModalOutlet } from "./slots/ModalOutlet";
+import { CACHED_MODEL_KEY, readCachedModel, RestoreModelPrompt } from "./RestoreModelPrompt";
 
 // The v3 workbench: owns the plugin host, the document, the chrome and the operation
 // toolbar; everything else (analysis engine, views, configurator, diagram) is a plugin.
@@ -108,6 +109,8 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
 
   // Operation input form ({ title, inputs, choices, resolve } while open, else null)
   const [inputModal, setInputModal] = useState(null);
+  // Model cached by an earlier session, while the user decides whether to restore it.
+  const [cachedModel, setCachedModel] = useState(null);
   // AbortController of the plugin operation running now (Stop aborts it).
   const pluginRunRef = useRef(null);
 
@@ -218,7 +221,8 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded]);
 
-  // Restore editor content on startup: URL ?model= param takes priority over localStorage
+  // Editor content on startup: a URL ?model= param loads directly; a model cached by an
+  // earlier session is only restored if the user says so (RestoreModelPrompt).
   useEffect(() => {
     if (isLoaded && isEditorReady && !selectedFile) {
       const modelParam = searchParams.get("model");
@@ -230,11 +234,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
           return;
         } catch { /* ignore malformed param */ }
       }
-      const saved = localStorage.getItem("flamapy-ide-content");
-      if (saved) {
-        editorRef.current.setValue(saved);
-        setInitialContent(saved);
-      }
+      setCachedModel(readCachedModel());
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, isEditorReady]);
@@ -343,7 +343,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     const code = editorRef.current.getValue();
     setInitialContent(code);
     if (!collabConfig.enabled) {
-      localStorage.setItem("flamapy-ide-content", code);
+      localStorage.setItem(CACHED_MODEL_KEY, code);
     }
     return engine.services.analysis.validateNow();
   }
@@ -375,6 +375,12 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
       return null;
     }
     return new Promise((resolve) => setInputModal({ title, inputs, choices, resolve }));
+  }
+
+  function restoreCachedModel() {
+    editorRef.current.setValue(cachedModel);
+    setInitialContent(cachedModel);
+    setCachedModel(null);
   }
 
   function closeInputModal(args) {
@@ -631,6 +637,14 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
       />
 
       <ModalOutlet modals={pluginModals} onClose={closePluginModal} />
+
+      {cachedModel && (
+        <RestoreModelPrompt
+          cachedModel={cachedModel}
+          onRestore={restoreCachedModel}
+          onDiscard={() => setCachedModel(null)}
+        />
+      )}
 
       {inputModal && (
         <OperationForm
