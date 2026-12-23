@@ -19,6 +19,11 @@ try:
     _z3_available = True
 except ImportError:
     _z3_available = False
+else:
+    import z3
+    # Z3 tries two solvers in turn, and in the WebAssembly build (4.13.4) the first one never
+    # ends on constraints with integers. The second one alone gives the same answers.
+    z3.set_param('combined_solver.ignore_solver1', True)
 
 # SAT MaxSAT optimization is a newer flamapy-sat operation; guard the import so the IDE
 # keeps working against flamapy-sat releases that predate it.
