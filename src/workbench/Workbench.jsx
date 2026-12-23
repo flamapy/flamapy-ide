@@ -156,7 +156,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
   }, []);
 
   const engine = useEngine(workbench);
-  const { isLoaded, pluginCatalog, validation, restApiUrl, selectedSolver } = engine;
+  const { isLoaded, isBusy, pluginCatalog, validation, restApiUrl, selectedSolver } = engine;
   const computeBackend = engine.computeBackend ?? WASM;
 
   const call = useCallback(
@@ -209,9 +209,12 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     return enabled;
   }, [pluginCatalog]);
 
-  // When worker finishes loading, update output and trigger file import if needed
+  // When worker finishes loading, update output and trigger file import if needed. Not after
+  // a restart: the output says why it happened, and the editor has the user's changes.
+  const startedRef = useRef(false);
   useEffect(() => {
-    if (isLoaded) {
+    if (isLoaded && !startedRef.current) {
+      startedRef.current = true;
       setOutput({
         label: "Flamapy is ready",
         result: "Here you will see the result of executing an operation",
@@ -223,8 +226,10 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
 
   // Editor content on startup: a URL ?model= param loads directly; a model cached by an
   // earlier session is only restored if the user says so (RestoreModelPrompt).
+  const contentLoadedRef = useRef(false);
   useEffect(() => {
-    if (isLoaded && isEditorReady && !selectedFile) {
+    if (isLoaded && isEditorReady && !selectedFile && !contentLoadedRef.current) {
+      contentLoadedRef.current = true;
       const modelParam = searchParams.get("model");
       if (modelParam) {
         try {
@@ -477,17 +482,10 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     }
     if (!isLoaded || !engine.services) return;
     const { worker } = engine.services;
-    // Fast path: raise KeyboardInterrupt inside the running Python operation
-    // (needs cross-origin isolation). The pending call rejects and is shown as
-    // "Operation interrupted." — Flamapy itself stays loaded.
-    if (worker.interrupt()) {
-      setOutput({ label: "Execution interrupted", result: "Stopping the running operation…" });
-      return;
-    }
-    // Fallback (no SharedArrayBuffer): tear down and reload the whole runtime.
-    worker.restart();
-    setIsRunning(false);
-    setOutput({ label: "Execution interrupted", result: "Re-starting Flamapy..." });
+    // The running call rejects, and whoever made it shows why: "Operation interrupted.",
+    // or that the engine had to be restarted.
+    setOutput({ label: "Execution interrupted", result: "Stopping the running operation…" });
+    worker.stop();
   }
 
   async function downloadFile(action) {
@@ -613,7 +611,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
             setPanelTab={setPanelTab}
             output={output}
             validation={validation}
-            isAwaiting={isRunning || !isImported || !isLoaded}
+            isAwaiting={isRunning || isBusy || !isImported || !isLoaded}
             handleResize={handleResize}
             handleStop={interruptExecution}
           />
@@ -624,7 +622,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
 
       <StatusBar
         isLoaded={isLoaded}
-        isAwaiting={isRunning || !isImported || !isLoaded}
+        isAwaiting={isRunning || isBusy || !isImported || !isLoaded}
         validation={validation}
         onShowProblems={() => setPanelTab("problems")}
         computeBackend={computeBackend}

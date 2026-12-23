@@ -10,12 +10,15 @@ declare module '@flamapy/web-core' {
     start(): void;
     getState(): WorkerClientState;
     onStateChange(listener: (state: WorkerClientState) => void): () => void;
-    call(action: string, data?: unknown): Promise<unknown>;
+    call(action: string, data?: unknown, options?: { signal?: AbortSignal }): Promise<unknown>;
+    getRunningAction(): string | null;
+    onRunningChange(listener: () => void): () => void;
     installPlugin(data: {
       wheelRefs?: string[];
       pyodidePackages?: string[];
     }): Promise<unknown>;
     interrupt(): boolean;
+    stop(): void;
     restart(): void;
     terminate(): void;
   }

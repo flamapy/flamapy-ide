@@ -12,9 +12,18 @@ import { serviceId, type Disposable, type OperationResult } from '@flamapy/ide-p
 export interface EngineWorkerService {
   readonly isLoaded: boolean;
   onStateChange(listener: () => void): Disposable;
-  call(action: string, data?: unknown): Promise<unknown>;
+  /** Calls run one at a time. Aborting `signal` takes this one back, running or not. */
+  call(action: string, data?: unknown, options?: { signal?: AbortSignal }): Promise<unknown>;
+  /** The action running now, or null. */
+  readonly runningAction: string | null;
+  onRunningChange(listener: () => void): Disposable;
   /** Raise KeyboardInterrupt in the running operation; false = no SAB, use restart(). */
   interrupt(): boolean;
+  /**
+   * Stop the running operation. A compiled solver may not react: the engine is then
+   * restarted, and the model validated again.
+   */
+  stop(): void;
   restart(): void;
 
   /**

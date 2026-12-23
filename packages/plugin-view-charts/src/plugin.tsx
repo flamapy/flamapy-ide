@@ -35,37 +35,43 @@ export const START_OPTIMIZATION = 'flamapy.optimization.start';
 function makeFetchedChartView(options: {
   ctx: PluginContext;
   worker: EngineWorkerService;
+  analysis: AnalysisService;
   action: string;
   label: string;
   chart: ComponentType<{ data: unknown }>;
 }) {
-  const { ctx, worker, action, label, chart } = options;
+  const { ctx, worker, analysis, action, label, chart } = options;
   return function FetchedChartView() {
     const [data, setData] = useState<unknown>(null);
+    const [failure, setFailure] = useState<string | null>(null);
 
     // Recomputed on every open (the view is not keepMounted), matching the legacy flow.
     useEffect(() => {
       let cancelled = false;
+      const controller = new AbortController();
       ctx.shell.output.show(label, 'Computing...');
       worker
-        .call(action)
+        .call(action, undefined, { signal: controller.signal })
         .then((result) => {
           if (cancelled) return;
           setData(result);
           ctx.shell.output.show(label, 'Done');
         })
         .catch((error) => {
-          if (!cancelled) ctx.shell.output.show(`${label} Error`, (error as Error).message);
+          if (cancelled) return;
+          setFailure(analysis.describeError(error));
+          ctx.shell.output.show(label, analysis.describeError(error));
         });
       return () => {
         cancelled = true;
+        controller.abort(); // other operations would wait behind a chart nobody sees
       };
     }, []);
 
     if (data === null) {
       return (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-          Computing…
+          {failure ?? 'Computing…'}
         </div>
       );
     }
@@ -155,7 +161,7 @@ export const chartsViewPlugin: FlamapyPlugin = {
             title: 'Config. Distribution',
             order: 20,
             component: makeFetchedChartView({
-              ctx, worker,
+              ctx, worker, analysis,
               action: 'getConfigurationDistribution',
               label: 'Configuration Distribution',
               chart: ProductDistributionChart,
@@ -170,7 +176,7 @@ export const chartsViewPlugin: FlamapyPlugin = {
             title: 'Feature Prob.',
             order: 21,
             component: makeFetchedChartView({
-              ctx, worker,
+              ctx, worker, analysis,
               action: 'getFeatureInclusionProbabilities',
               label: 'Feature Inclusion Probability',
               chart: FeatureInclusionProbabilitiesChart,

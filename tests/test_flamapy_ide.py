@@ -290,3 +290,16 @@ def test_charts_say_when_they_are_not_exact(chart):
     process_uvl_file('./public/assets/models/pizza.uvl')
     provenance = chart()['provenance']
     assert not provenance['exact'] and 'ignored' in provenance['caveats'][0]
+
+
+# Counts over 2**53 would reach JavaScript as BigInts, which the chart cannot draw; over
+# 10**308 they do not fit in a float either.
+@pytest.mark.parametrize('n_features', [60, 1100])
+def test_distribution_of_very_many_configurations(tmp_path, n_features):
+    model = tmp_path / 'model.uvl'
+    model.write_text('features\n\tR\n\t\toptional\n' + ''.join(f'\t\t\tF{i}\n' for i in range(n_features)))
+    process_uvl_file(str(model))
+    chart = get_configuration_distribution()
+    assert chart['unit'] == 'percent'
+    assert all(isinstance(share, float) for share in chart['y'])
+    assert sum(chart['y']) == pytest.approx(100)

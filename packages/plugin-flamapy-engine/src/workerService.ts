@@ -187,8 +187,15 @@ export function createWorkerServices(
       stateListeners.add(listener);
       return { dispose: () => void stateListeners.delete(listener) };
     },
-    call: (action, data) => client.call(action, data),
+    call: (action, data, options) => client.call(action, data, options),
+    get runningAction() {
+      return client.getRunningAction();
+    },
+    onRunningChange(listener): Disposable {
+      return { dispose: client.onRunningChange(listener) };
+    },
     interrupt: () => client.interrupt(),
+    stop: () => client.stop(),
     restart: () => client.restart(),
     flamapyPlugins(): FlamapyPluginInfo[] {
       const choices = loadPluginChoices();

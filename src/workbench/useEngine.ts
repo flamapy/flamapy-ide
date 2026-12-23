@@ -24,12 +24,17 @@ export interface EngineServices {
 export interface EngineSnapshot {
   services: EngineServices | null;
   isLoaded: boolean;
+  /** An operation has been running for a moment (validation, which follows typing, aside). */
+  isBusy: boolean;
   pluginCatalog: unknown;
   validation: ValidationResult | null;
   computeBackend: string | null;
   restApiUrl: string;
   selectedSolver: string;
 }
+
+// Quick calls (feature tree, attributes, ...) should not make the Stop button flash.
+const BUSY_DELAY_MS = 400;
 
 /**
  * Reactive access to the engine plugin's services for the shell's React components.
@@ -93,5 +98,26 @@ export function useEngine(workbench: Workbench): EngineSnapshot {
     };
   }, [services]);
 
-  return { services, ...snapshot };
+  const [isBusy, setIsBusy] = useState(false);
+  useEffect(() => {
+    if (!services) {
+      return;
+    }
+    const { worker } = services;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const subscription = worker.onRunningChange(() => {
+      clearTimeout(timer);
+      if (worker.runningAction === null || worker.runningAction === 'validateModel') {
+        setIsBusy(false);
+      } else {
+        timer = setTimeout(() => setIsBusy(true), BUSY_DELAY_MS);
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.dispose();
+    };
+  }, [services]);
+
+  return { services, isBusy, ...snapshot };
 }

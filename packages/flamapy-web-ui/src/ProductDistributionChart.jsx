@@ -37,7 +37,8 @@ const ProductDistributionChart = ({ data }) => {
     a.click();
   };
   // Verificamos si los datos ya existen y tienen la estructura esperada
-  const { x, y, descriptive_statistics } = data || {};
+  const { x, y, unit, descriptive_statistics } = data || {};
+  const isPercentage = unit === 'percent';
 
   if (!x || !y || x.length === 0) {
     return (
@@ -72,7 +73,8 @@ const ProductDistributionChart = ({ data }) => {
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (context) => ` ${context.parsed.y} configurations with ${context.label} features`,
+          label: (context) =>
+            ` ${isPercentage ? `${context.parsed.y.toPrecision(3)}% of the` : context.parsed.y} configurations with ${context.label} features`,
         },
       },
     },
@@ -80,7 +82,7 @@ const ProductDistributionChart = ({ data }) => {
       y: {
         beginAtZero: true,
         grid: { color: '#f3f4f6' },
-        title: { display: true, text: 'Configurations count', font: { weight: 'bold' } },
+        title: { display: true, text: isPercentage ? '% of the configurations' : 'Configurations count', font: { weight: 'bold' } },
       },
       x: {
         grid: { display: false },
@@ -152,6 +154,7 @@ ProductDistributionChart.propTypes = {
   data: PropTypes.shape({
     x: PropTypes.array,
     y: PropTypes.array,
+    unit: PropTypes.string,
     descriptive_statistics: PropTypes.object,
   }),
 };

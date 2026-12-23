@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createWorkerClient } from "./workerClient";
 
@@ -34,15 +34,46 @@ function makeClient() {
 }
 
 describe("createWorkerClient", () => {
-  it("resolves calls by msgId, independently of response order", async () => {
+  it("sends the calls one at a time, in order", async () => {
     const { client, workers } = makeClient();
+    const running = [];
+    client.onRunningChange(() => running.push(client.getRunningAction()));
     const first = client.call("validateModel", { code: "a" });
     const second = client.call("getFeatures");
-    const [messageA, messageB] = workers[0].posted;
-    workers[0].emit({ msgId: messageB.msgId, action: messageB.action, results: ["f1"] });
-    workers[0].emit({ msgId: messageA.msgId, action: messageA.action, results: { valid: true } });
-    await expect(second).resolves.toEqual(["f1"]);
+    expect(workers[0].posted.map((message) => message.action)).toEqual(["validateModel"]);
+    workers[0].emit({ msgId: workers[0].posted[0].msgId, results: { valid: true } });
     await expect(first).resolves.toEqual({ valid: true });
+    workers[0].emit({ msgId: workers[0].posted[1].msgId, results: ["f1"] });
+    await expect(second).resolves.toEqual(["f1"]);
+    expect(running).toEqual(["validateModel", "getFeatures", null]);
+  });
+
+  it("drops a waiting call when its signal aborts", async () => {
+    const { client, workers } = makeClient();
+    const controller = new AbortController();
+    const first = client.call("getFeatures");
+    const waiting = client.call("getConfigurationDistribution", undefined, { signal: controller.signal });
+    controller.abort();
+    await expect(waiting).rejects.toThrow("KeyboardInterrupt");
+    workers[0].emit({ msgId: workers[0].posted[0].msgId, results: [] });
+    await first;
+    expect(workers[0].posted).toHaveLength(1);
+  });
+
+  it("restarts by itself when Python runs out of memory, and says why", async () => {
+    const { client, workers } = makeClient();
+    workers[0].emit({ status: "loaded" });
+    const chart = client.call("getConfigurationDistribution");
+    const waiting = client.call("getFeatures");
+    workers[0].emit({ msgId: workers[0].posted[0].msgId, error: "Traceback (most recent call last):\n  File\nMemoryError\n" });
+    for (const call of [chart, waiting]) {
+      await expect(call).rejects.toMatchObject({
+        name: "EngineRestartError",
+        message: expect.stringMatching(/ran out of memory.*your model is kept/),
+      });
+    }
+    expect(workers).toHaveLength(2);
+    expect(workers[0].terminated).toBe(true);
   });
 
   it("rejects a call when the worker reports an error for it", async () => {
@@ -72,7 +103,7 @@ describe("createWorkerClient", () => {
     workers[0].emit({ status: "loaded" });
     const orphan = client.call("getFeatures");
     client.restart();
-    await expect(orphan).rejects.toThrow(/restarted/);
+    await expect(orphan).rejects.toThrow(/is restarting/);
     expect(workers[0].terminated).toBe(true);
     expect(workers).toHaveLength(2);
     expect(client.getState().isLoaded).toBe(false);
@@ -92,6 +123,56 @@ describe("createWorkerClient", () => {
     const { client } = makeClient();
     // vitest node env is not cross-origin isolated, so no interrupt buffer exists.
     expect(client.interrupt()).toBe(false);
+  });
+
+  it("does not restart for a refusal that mentions memory", async () => {
+    const { client, workers } = makeClient();
+    const call = client.call("executeFacadeOperation");
+    const error =
+      "Traceback (most recent call last):\n  File\nflamapy.core.exceptions.NoCompatibleBackendError: it may run out of memory.\n";
+    workers[0].emit({ msgId: workers[0].posted[0].msgId, error });
+    await expect(call).rejects.toThrow("it may run out of memory.");
+    expect(workers).toHaveLength(1);
+  });
+
+  it("stop restarts the worker when the running call cannot be interrupted", async () => {
+    const { client, workers } = makeClient();
+    client.stop();
+    expect(workers).toHaveLength(1); // nothing to stop
+    const call = client.call("executeFacadeOperation");
+    client.stop();
+    await expect(call).rejects.toThrow(/^Operation interrupted/);
+    expect(workers).toHaveLength(2);
+  });
+
+  describe("with an interrupt buffer", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal("crossOriginIsolated", true);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it("stop interrupts, and restarts only a call that does not react", async () => {
+      const { client, workers } = makeClient();
+      const [{ buffer }] = workers[0].posted;
+      const python = client.call("a");
+      const compiled = client.call("b");
+      client.stop();
+      expect(buffer[0]).toBe(2);
+      workers[0].emit({ msgId: workers[0].posted[1].msgId, error: "KeyboardInterrupt" });
+      await expect(python).rejects.toThrow("KeyboardInterrupt");
+      expect(buffer[0]).toBe(0); // not for the next call
+      vi.advanceTimersByTime(5000);
+      expect(workers).toHaveLength(1);
+
+      client.stop();
+      vi.advanceTimersByTime(5000);
+      await expect(compiled).rejects.toThrow(/^Operation interrupted/);
+      expect(workers).toHaveLength(2);
+    });
   });
 
   it("passes the user's flamapy plugin choices to the worker, re-read on restart", () => {

@@ -609,13 +609,27 @@ def get_numerical_attributes():
         attributes = {attr.name for attr in fm.fm_model.get_attributes() if attr.attribute_type in [AttributeType.INTEGER, AttributeType.REAL]}
         return list(attributes)
 
+# JavaScript numbers are exact up to here, and larger integers become BigInts, which the
+# charts cannot draw.
+_MAX_SAFE_INTEGER = 2 ** 53 - 1
+
+
 def get_configuration_distribution():
     from flamapy.metamodels.bdd_metamodel.operations.bdd_product_distribution import descriptive_statistics
 
     envelope = fm.product_distribution()
     configdist = envelope.value
-    dist_stats = {e: round(v, 2) for e, v in descriptive_statistics(configdist).items()}
-    return {'x': list(range(len(configdist))), 'y': configdist, 'descriptive_statistics': dist_stats,
+    unit = 'configurations'
+    counts = configdist
+    if max(configdist) > _MAX_SAFE_INTEGER:
+        total = sum(configdist)
+        unit, counts = 'percent', [count * 100 / total for count in configdist]
+    try:
+        dist_stats = {e: round(v, 2) for e, v in descriptive_statistics(configdist).items()}
+    except OverflowError:  # flamapy-bdd 3.0.0.dev1, with counts that no float can hold
+        dist_stats = None
+    return {'x': list(range(len(configdist))), 'y': counts, 'unit': unit,
+            'descriptive_statistics': dist_stats,
             'provenance': _provenance(envelope)}
 
 def get_feature_inclusion_probabilities():

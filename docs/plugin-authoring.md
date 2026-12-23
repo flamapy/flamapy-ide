@@ -153,7 +153,7 @@ The engine provides these services. They are public API: import the ids and type
 
 | Service id | Constant | What it does |
 |---|---|---|
-| `flamapy.engine.worker` | `EngineWorker` | Pyodide calls, interrupt/restart, runtime Python-wheel installs |
+| `flamapy.engine.worker` | `EngineWorker` | Pyodide calls, stop/restart, runtime Python-wheel installs |
 | `flamapy.engine.catalog` | `Catalog` | Capability catalog: installed backends, operations, solvers |
 | `flamapy.engine.analysis` | `Analysis` | Validation keyed to document versions, feature tree, operation dispatch (WASM/REST) |
 | `flamapy.engine.configurator` | `Configurator` | Interactive configuration |

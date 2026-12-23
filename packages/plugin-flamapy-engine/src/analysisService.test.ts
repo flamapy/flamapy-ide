@@ -33,7 +33,10 @@ function fakeWorker(overrides: Partial<EngineWorkerService> = {}): {
       }
       return null;
     },
+    runningAction: null,
+    onRunningChange: () => ({ dispose() {} }),
     interrupt: () => false,
+    stop() {},
     restart() {},
     flamapyPlugins: () => [],
     async installFlamapyPlugin() {},
@@ -98,6 +101,39 @@ describe('analysis service dispatch', () => {
     expect((unaware!.data as { args?: unknown }).args ?? {}).toEqual({});
     // The output panel shows the result with the shell's views (OperationResult).
     expect((aware!.data as { asView?: boolean }).asView).toBe(true);
+  });
+
+  it('gives the model again to a restarted engine, once', async () => {
+    let notify = () => {};
+    const state = { isLoaded: true };
+    const { worker, calls } = fakeWorker({
+      onStateChange: (listener) => {
+        notify = listener;
+        return { dispose() {} };
+      },
+    });
+    Object.defineProperty(worker, 'isLoaded', { get: () => state.isLoaded });
+    const analysis = createAnalysisService({ worker, documents: createDocumentStore('x') });
+    const restart = () => {
+      for (const isLoaded of [false, true]) {
+        state.isLoaded = isLoaded;
+        notify();
+      }
+    };
+    restart();
+    expect(calls).toHaveLength(0); // nothing was validated yet
+    await analysis.ensureValidated();
+    restart();
+    expect(calls).toHaveLength(2);
+    restart(); // before it finished, as when the model itself is too large
+    expect(calls).toHaveLength(2);
+  });
+
+  it('describeError shows why the engine restarted as it is', () => {
+    const { worker } = fakeWorker();
+    const analysis = createAnalysisService({ worker, documents: createDocumentStore('x') });
+    const error = Object.assign(new Error('The browser ran out of memory.'), { name: 'EngineRestartError' });
+    expect(analysis.describeError(error)).toBe('The browser ran out of memory.');
   });
 
   it('describeError maps KeyboardInterrupt to a friendly message', () => {

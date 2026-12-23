@@ -105,7 +105,7 @@ export const flamapyEnginePlugin: FlamapyPlugin = {
           createElement(ModelInformationPanel, {
             analysis,
             worker: services.worker,
-            onError: (error: Error) => ctx.shell.output.show('Model information', error.message),
+            onError: (error: Error) => ctx.shell.output.show('Model information', analysis.describeError(error)),
           }),
       }),
     );

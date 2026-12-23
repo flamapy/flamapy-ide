@@ -30,7 +30,10 @@ function fakeClient() {
       installs.push(data);
       return null;
     },
+    getRunningAction: () => null,
+    onRunningChange: () => () => {},
     interrupt: () => false,
+    stop() {},
     restart() {
       restarts.push(Date.now());
     },

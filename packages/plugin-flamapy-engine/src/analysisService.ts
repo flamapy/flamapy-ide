@@ -30,6 +30,11 @@ function restResultView(label: string, result: RestResult): OperationResult {
     : { kind: 'text', value: String(display), provenance };
 }
 
+// The engine restarted under the call: the message already says why, for the user.
+function isRestart(error: unknown): error is Error {
+  return (error as Error)?.name === 'EngineRestartError';
+}
+
 function listenerSet(): { add(l: () => void): Disposable; fire(): void } {
   const listeners = new Set<() => void>();
   return {
@@ -85,12 +90,28 @@ export function createAnalysisService(options: {
     } catch (error) {
       onError?.(
         'Validation error',
-        `An exception occurred validating the model: ${(error as Error).message}. ` +
-          'Try restarting Flamapy.',
+        isRestart(error)
+          ? error.message
+          : `An exception occurred validating the model: ${(error as Error).message}.`,
       );
       return null;
     }
   }
+
+  // A restarted engine has no model: give it the current one again.
+  // Only a model that it could validate, or one that is too large would restart it forever.
+  let wasLoaded = worker.isLoaded;
+  let validateAgain = false;
+  const workerSubscription = worker.onStateChange(() => {
+    if (worker.isLoaded === wasLoaded) return;
+    wasLoaded = worker.isLoaded;
+    if (!wasLoaded) {
+      validateAgain = validation !== null && validatedVersion === documents.version;
+      validatedVersion = -1;
+    } else if (validateAgain) {
+      void validateNow();
+    }
+  });
 
   // Forward the selected solver only to backend-aware operations, merged with any
   // argument already collected for the operation.
@@ -110,6 +131,7 @@ export function createAnalysisService(options: {
   }
 
   function describeError(error: unknown): string {
+    if (isRestart(error)) return error.message;
     const message = (error as Error)?.message || '';
     if (message.includes('KeyboardInterrupt')) {
       return 'Operation interrupted.';
@@ -221,6 +243,6 @@ export function createAnalysisService(options: {
     },
     onSelectedSolverChange: (listener) => solverListeners.add(listener),
 
-    dispose() {},
+    dispose: () => workerSubscription.dispose(),
   };
 }
