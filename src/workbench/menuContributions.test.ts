@@ -38,5 +38,9 @@ describe('withContributedItems', () => {
         (option) => option.label,
       ),
     ).toEqual(['Plugins', 'BDD only']);
+    const withAuto = (installedSolvers: string[]) =>
+      withContributedItems([], items, 'analysis', { pluginName, selectedSolver: 'auto', installedSolvers });
+    expect(withAuto(['sat', 'bdd'])).toHaveLength(2);
+    expect(withAuto(['sat'])).toEqual([]);
   });
 });

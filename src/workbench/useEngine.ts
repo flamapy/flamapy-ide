@@ -49,7 +49,7 @@ export function useEngine(workbench: Workbench): EngineSnapshot {
     validation: null as ValidationResult | null,
     computeBackend: null as string | null,
     restApiUrl: '',
-    selectedSolver: 'sat',
+    selectedSolver: 'auto',
   });
 
   useEffect(() => {

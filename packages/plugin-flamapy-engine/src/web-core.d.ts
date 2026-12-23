@@ -48,6 +48,7 @@ declare module '@flamapy/web-core' {
     args?: Record<string, unknown>;
   }): Promise<unknown>;
 
+  export const AUTO_SOLVER: string;
   export function solverOptionsFromCatalog(catalog: unknown): Array<{ value: string; label: string }>;
   export function installedBackends(catalog: unknown): string[];
   export function structuralOperationsFromCatalog(catalog: unknown): unknown[];

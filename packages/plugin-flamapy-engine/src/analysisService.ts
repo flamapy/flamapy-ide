@@ -1,4 +1,5 @@
 import {
+  AUTO_SOLVER,
   REST,
   executeRestOperationWithConfig,
   executeRestOperationWithProvenance,
@@ -72,7 +73,7 @@ export function createAnalysisService(options: {
   let restApiUrl = loadRestUrl();
   const computeListeners = listenerSet();
 
-  let selectedSolver = 'sat';
+  let selectedSolver = AUTO_SOLVER;
   const solverListeners = listenerSet();
 
   async function validateNow(): Promise<ValidationResult | null> {
@@ -114,9 +115,9 @@ export function createAnalysisService(options: {
   });
 
   // Forward the selected solver only to backend-aware operations, merged with any
-  // argument already collected for the operation.
+  // argument already collected for the operation. flamapy chooses when there is none.
   function argsFor(action: OperationAction): Record<string, unknown> {
-    return action.backendAware
+    return action.backendAware && selectedSolver !== AUTO_SOLVER
       ? { ...(action.args || {}), backend: selectedSolver }
       : action.args || {};
   }

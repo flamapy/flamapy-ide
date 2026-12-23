@@ -458,16 +458,25 @@ def _provenance(envelope) -> dict:
     return provenance
 
 
-def _refusal(name: str, backend) -> str:
+def _refusal(name: str, backend, error) -> str:
     """Why no result is given for this model, with the solver to choose instead, if any."""
     level = get_language_level(fm)
     try:
         other = _solver_token(fm.plan(name).target_extension)
     except FlamaException:
         other = None
-    if backend and other:
+    if backend not in (None, 'auto') and other:
         return ("{} would ignore some constraints of this model, whose language level is {}. "
                 "Choose the {} solver instead.").format(backend.upper(), level, other.upper())
+    # The planner does not choose a solver for models over its size limit for the operation,
+    # but the user can.
+    too_large = re.findall(r"(\w+): model has (\d+) features, declared limit is (\d+)", str(error))
+    if too_large:
+        extension, n_features, limit = max(too_large, key=lambda found: int(found[2]))
+        solver = _solver_token(extension).upper()
+        return ("This model has {} features, and {} is chosen automatically for this operation "
+                "only up to {}. To try anyway, choose the {} solver: it may take very long or run "
+                "out of memory.").format(n_features, solver, limit, solver)
     return ("No installed solver can run this operation exactly on this model, whose language "
             "level is {}.").format(level)
 
@@ -475,8 +484,8 @@ def _refusal(name: str, backend) -> str:
 def _call_facade(name: str, method, args: dict):
     try:
         return method(**args)
-    except NoCompatibleBackendError:
-        raise NoCompatibleBackendError(_refusal(name, args.get('backend'))) from None
+    except NoCompatibleBackendError as error:
+        raise NoCompatibleBackendError(_refusal(name, args.get('backend'), error)) from None
 
 
 def execute_facade_operation(

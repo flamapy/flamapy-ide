@@ -235,7 +235,12 @@ export const chartsViewPlugin: FlamapyPlugin = {
         title: 'Optimise numerical feature attributes; shows the Pareto front',
         backends: ['sat', 'z3'],
         run: async () => {
-          await ctx.shell.commands.execute(START_OPTIMIZATION, { backend: analysis.selectedSolver });
+          // The other solver choices (Auto) leave it to Z3 when there is one: it optimises
+          // several attributes, and accepts models with numbers.
+          const backend = ['sat', 'z3'].includes(analysis.selectedSolver)
+            ? analysis.selectedSolver
+            : ['z3', 'sat'].find((solver) => catalog.installedBackends().includes(solver));
+          await ctx.shell.commands.execute(START_OPTIMIZATION, { backend });
         },
       }),
     );

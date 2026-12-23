@@ -136,10 +136,14 @@ function sortByOrder(actions, order) {
   });
 }
 
-// Solver tabs, one per installed solver backend, in catalog order.
+// The solver option that lets flamapy choose one for each operation and model.
+export const AUTO_SOLVER = "auto";
+
+// Solver tabs: Auto, and one per installed solver backend, in catalog order.
 export function solverOptionsFromCatalog(catalog) {
   const plugins = catalog?.plugins || [];
-  return plugins.map((p) => ({ value: p.backend, label: p.backend.toUpperCase() }));
+  if (plugins.length === 0) return [];
+  return [{ value: AUTO_SOLVER, label: "Auto" }].concat(plugins.map((p) => ({ value: p.backend, label: p.backend.toUpperCase() })));
 }
 
 // Backend tokens present in the catalog (drives which solver tabs / metrics show).
@@ -155,13 +159,14 @@ export function structuralOperationsFromCatalog(catalog) {
   return sortByOrder(ops.map(toAction), STRUCTURAL_ORDER);
 }
 
-// Analysis operations available for the selected solver backend. Shows built-in
+// Analysis operations available for the selected solver backend (all of them for Auto). Shows built-in
 // operations (curated) plus any operation contributed by a non-default backend, so
 // runtime-installed plugins surface their operations automatically.
 export function analysisOperationsForSolver(catalog, solver) {
   if (!solver) return [];
   const ops = (catalog?.operations || []).filter((op) => {
-    if (op.structural || !op.backends?.includes(solver)) return false;
+    if (op.structural || !op.backends?.length) return false;
+    if (solver !== AUTO_SOLVER && !op.backends.includes(solver)) return false;
     const curated = Boolean(OPERATION_UI[op.method]);
     const fromExtra = op.backends.some((b) => !CURATED_BACKENDS.has(b));
     return curated || fromExtra;

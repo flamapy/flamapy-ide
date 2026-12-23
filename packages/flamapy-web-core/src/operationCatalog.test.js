@@ -32,8 +32,9 @@ const catalog = {
 };
 
 describe("solverOptionsFromCatalog", () => {
-  it("makes one uppercase tab per installed backend", () => {
+  it("makes a tab for Auto and an uppercase one per installed backend", () => {
     expect(solverOptionsFromCatalog(catalog)).toEqual([
+      { value: "auto", label: "Auto" },
       { value: "sat", label: "SAT" },
       { value: "bdd", label: "BDD" },
       { value: "z3", label: "Z3" },
@@ -124,6 +125,14 @@ describe("analysisOperationsForSolver", () => {
     for (const solver of ["sat", "z3", "bdd"]) {
       expect(analysisOperationsForSolver(catalog, solver).some((o) => o.label === "Attribute optimization")).toBe(false);
     }
+  });
+
+  it("lists with Auto the operations of every solver, once each", () => {
+    const auto = analysisOperationsForSolver(catalog, "auto").map((o) => o.method);
+    const each = ["sat", "bdd", "z3", "sdd"].flatMap((solver) =>
+      analysisOperationsForSolver(catalog, solver).map((o) => o.method)
+    );
+    expect([...auto].sort()).toEqual([...new Set(each)].sort());
   });
 
   it("returns nothing when no solver is selected", () => {

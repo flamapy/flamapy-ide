@@ -153,7 +153,10 @@ export interface AnalysisService {
   setRestApiUrl(url: string): void;
   onComputeBackendChange(listener: () => void): Disposable;
 
-  /** The solver the analysis menus target; backend-aware operations forward it. */
+  /**
+   * The solver the analysis menus target; backend-aware operations forward it. `auto` lets
+   * flamapy choose one for each operation and model.
+   */
   readonly selectedSolver: string;
   setSelectedSolver(solver: string): void;
   onSelectedSolverChange(listener: () => void): Disposable;

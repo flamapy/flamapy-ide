@@ -103,6 +103,14 @@ describe('analysis service dispatch', () => {
     expect((aware!.data as { asView?: boolean }).asView).toBe(true);
   });
 
+  it('leaves the choice to flamapy with Auto, the default', async () => {
+    const { worker, calls } = fakeWorker();
+    const analysis = createAnalysisService({ worker, documents: createDocumentStore('x') });
+    expect(analysis.selectedSolver).toBe('auto');
+    await analysis.runOperation({ label: 'A', method: 'satisfiable', backendAware: true });
+    expect((calls[0]!.data as { args: unknown }).args).toEqual({});
+  });
+
   it('gives the model again to a restarted engine, once', async () => {
     let notify = () => {};
     const state = { isLoaded: true };

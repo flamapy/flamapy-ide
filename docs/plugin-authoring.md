@@ -186,7 +186,7 @@ ctx.subscriptions.push(
     id: "acme.tool.optimize",
     menu: "analysis",
     label: "Optimise configuration…",
-    backends: ["sat"],                  // analysis only: shown for these solvers
+    backends: ["sat"],                  // analysis only: shown for these solvers (and Auto)
     inputs: [
       { name: "criteria", kind: "attributes", label: "Criteria", required: true },
       { name: "goal", kind: "enum", label: "Goal", default: "min",

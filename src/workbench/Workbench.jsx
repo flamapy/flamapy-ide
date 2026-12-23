@@ -12,6 +12,7 @@ import { UVLEditor } from "@flamapy/web-ui";
 import {
   WASM,
   REST,
+  AUTO_SOLVER,
   installedBackends,
   solverOptionsFromCatalog,
   structuralOperationsFromCatalog,
@@ -275,8 +276,12 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     [structuralOptions, menuItems, pluginName]
   );
   const analysisMenu = useMemo(
-    () => withContributedItems(analysisOptions, menuItems, "analysis", { pluginName, selectedSolver }),
-    [analysisOptions, menuItems, pluginName, selectedSolver]
+    () => withContributedItems(analysisOptions, menuItems, "analysis", {
+        pluginName,
+        selectedSolver,
+        installedSolvers: installedBackends(pluginCatalog),
+      }),
+    [analysisOptions, menuItems, pluginName, selectedSolver, pluginCatalog]
   );
   const exportMenu = useMemo(
     () => withContributedItems(EXPORT_OPERATIONS, menuItems, "export", { pluginName }),
@@ -290,9 +295,8 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
 
   // Keep selectedSolver valid after config loads
   useEffect(() => {
-    if (!enabledPlugins[selectedSolver]) {
-      const first = Object.entries(enabledPlugins).find(([, v]) => v);
-      if (first) setSelectedSolver(first[0]);
+    if (selectedSolver !== AUTO_SOLVER && !enabledPlugins[selectedSolver]) {
+      setSelectedSolver(AUTO_SOLVER);
     }
   }, [enabledPlugins, selectedSolver, setSelectedSolver]);
 

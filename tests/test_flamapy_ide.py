@@ -303,3 +303,11 @@ def test_distribution_of_very_many_configurations(tmp_path, n_features):
     assert chart['unit'] == 'percent'
     assert all(isinstance(share, float) for share in chart['y'])
     assert sum(chart['y']) == pytest.approx(100)
+
+
+def test_auto_says_when_a_model_is_too_large_for_it(tmp_path):
+    model = tmp_path / 'model.uvl'
+    model.write_text('features\n\tR\n\t\toptional\n' + ''.join(f'\t\t\tF{i}\n' for i in range(1100)))
+    process_uvl_file(str(model))
+    with pytest.raises(NoCompatibleBackendError, match='has 1101 features.*To try anyway, choose the BDD solver'):
+        execute_facade_operation('configurations_number')

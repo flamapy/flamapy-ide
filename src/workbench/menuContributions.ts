@@ -1,3 +1,4 @@
+import { AUTO_SOLVER } from '@flamapy/web-core';
 import type { Contributed, MenuItemDescriptor, ShellMenuId } from '@flamapy/ide-plugin-api';
 
 /** A DropdownMenu option (see @flamapy/web-ui DropdownMenu). */
@@ -16,18 +17,21 @@ export interface MenuOption {
 /**
  * Appends the plugin items of one built-in menu to its built-in options: a divider, then
  * one section per plugin, titled with the plugin's name, holding its items in `order`.
- * `analysis` items restricted to some solvers only show while one of them is selected.
+ * `analysis` items restricted to some solvers only show while one of them is selected, or
+ * with Auto if one of them is installed.
  */
 export function withContributedItems(
   base: readonly MenuOption[],
   items: readonly Contributed<MenuItemDescriptor>[],
   menu: ShellMenuId,
-  options: { selectedSolver?: string; pluginName(pluginId: string | undefined): string },
+  options: { selectedSolver?: string; installedSolvers?: string[]; pluginName(pluginId: string | undefined): string },
 ): MenuOption[] {
+  const { selectedSolver, installedSolvers = [] } = options;
+  const solvers = selectedSolver === AUTO_SOLVER ? installedSolvers : [selectedSolver];
   const visible = items.filter(
     (item) =>
       item.menu === menu &&
-      (!item.backends || item.backends.includes(options.selectedSolver ?? '')),
+      (!item.backends || item.backends.some((backend) => solvers.includes(backend))),
   );
   if (visible.length === 0) {
     return [...base];
