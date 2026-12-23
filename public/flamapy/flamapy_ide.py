@@ -5,6 +5,7 @@ from uvl.UVLCustomLexer import UVLCustomLexer
 from uvl.UVLPythonParser import UVLPythonParser
 from antlr4.error.ErrorListener import ErrorListener
 from flamapy.core.discover import DiscoverMetamodels
+from flamapy.core.exceptions import NoCompatibleBackendError
 from flamapy.metamodels.fm_metamodel.transformations import GlencoeReader, AFMReader, FeatureIDEReader, JSONReader, XMLReader, UVLReader, GlencoeWriter
 from flamapy.metamodels.configurator_metamodel.transformation import FmToConfigurator
 from flamapy.metamodels.fm_metamodel.operations import FMLanguageLevel
@@ -100,17 +101,29 @@ def process_uvl_file(file_path):
         return json.dumps({'valid': False, 'errors': [error_message]})
 
         
+_NOT_AVAILABLE = "Not available: no installed solver computes it exactly for this model"
+
+
+def _metric(operation):
+    """The value of a metric, or a note when no solver supports the model: e.g. the atomic
+    sets of a model with numbers. The other metrics are still useful."""
+    try:
+        return operation().value
+    except NoCompatibleBackendError:
+        return _NOT_AVAILABLE
+
+
 def get_model_information():
     model_information = dict()
 
     model_information['Language Level'] = get_language_level(fm)
-    model_information['Average Branching Factor'] = fm.average_branching_factor()
-    model_information['Leaf Number'] = fm.count_leafs()
-    model_information['Estimated Number of Configurations'] = fm.estimated_number_of_configurations()
-    model_information['Max Depth'] = fm.max_depth()
-    model_information['Atomic Sets'] = fm.atomic_sets()
-    model_information['Core Features'] = fm.core_features()
-    model_information['Leaf Features'] = fm.leaf_features()
+    model_information['Average Branching Factor'] = _metric(fm.average_branching_factor)
+    model_information['Leaf Number'] = _metric(fm.count_leafs)
+    model_information['Estimated Number of Configurations'] = _metric(fm.estimated_number_of_configurations)
+    model_information['Max Depth'] = _metric(fm.max_depth)
+    model_information['Atomic Sets'] = _metric(fm.atomic_sets)
+    model_information['Core Features'] = _metric(fm.core_features)
+    model_information['Leaf Features'] = _metric(fm.leaf_features)
     return model_information
 
 
@@ -143,8 +156,9 @@ _EXTENSION_TO_BACKEND = {"pysat": "sat"}
 
 # Extensions that are not selectable analysis backends: the base feature model
 # (structural operations run on it directly) and configuration models (their
-# operations need a configuration input and are driven from the config panel).
-_NON_BACKEND_EXTENSIONS = {"fm", "configuration", "configurator"}
+# operations need a configuration input and are driven from the config panel), and the
+# diagnosis model (its explanations have no solver to choose).
+_NON_BACKEND_EXTENSIONS = {"fm", "configuration", "configurator", "pysat_diagnosis"}
 
 
 def _humanize_operation(name: str) -> str:
@@ -206,15 +220,20 @@ def _input_spec(inp) -> dict:
     return spec
 
 
+# Inputs that the generic input form cannot ask for.
+_HIDDEN_INPUT_KINDS = frozenset({'configuration', 'file'})
+
+
 def _catalog_from_discovery(dm: DiscoverMetamodels) -> dict:
     """Build the plugin/operation catalog from a discovery instance.
 
     Returns ``{plugins: [...], operations: [...]}`` where each operation carries the
     backend tokens that implement it (derived, since the descriptor's ``backends``
     field is not populated in flamapy 2.6). Only analysis operations ('operation'
-    kind, no configuration input) are included; producers, transformers and
-    configuration-driven operations are surfaced through their own dedicated UI. Operations
-    taking a file input are left out too: a server path means nothing in the browser.
+    kind) are included; producers, transformers and the operations that need a configuration
+    are surfaced through their own dedicated UI. Operations that need a file are left out
+    too: a server path means nothing in the browser. When those inputs are optional (e.g. the
+    partial configuration of ``configurations_number``), only the input is left out.
     """
     plugins: dict[str, dict] = {}   # backend token -> {name, extension}
     operations = []
@@ -231,7 +250,7 @@ def _catalog_from_discovery(dm: DiscoverMetamodels) -> dict:
     for name, descriptor in dm.available_operations().items():
         if descriptor.kind != 'operation':
             continue
-        if any(inp.kind in ('configuration', 'file') for inp in descriptor.inputs):
+        if any(inp.required and inp.kind in _HIDDEN_INPUT_KINDS for inp in descriptor.inputs):
             continue
 
         backends = []
@@ -251,7 +270,8 @@ def _catalog_from_discovery(dm: DiscoverMetamodels) -> dict:
             "structural": len(backends) == 0,
             "backends": backends,
             "selectableBackend": bool(descriptor.selectable_backend),
-            "inputs": [_input_spec(inp) for inp in descriptor.inputs],
+            "inputs": [_input_spec(inp) for inp in descriptor.inputs
+                       if inp.kind not in _HIDDEN_INPUT_KINDS],
             "doc": (descriptor.doc or "").strip(),
         })
 
@@ -424,7 +444,7 @@ def execute_facade_operation(
     if not callable(method):
         message = "Unknown operation '{}'.".format(name)
         return json.dumps({"kind": "text", "value": message} if as_view else message)
-    result = method(**args)
+    result = method(**args).value
     if as_view:
         return json.dumps(_result_view(name, result))
     display = _serialize_facade_result(result)
@@ -449,7 +469,7 @@ def execute_facade_operation_with_config(
     if not callable(method):
         return json.dumps("Unknown operation '{}'.".format(name))
     args.update(configs)
-    return _serialize_facade_result(method(**args))
+    return _serialize_facade_result(method(**args).value)
 
 
 def execute_export_transformation(transformation: str):

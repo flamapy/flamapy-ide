@@ -49,6 +49,14 @@ def test_get_model_information_json():
     assert result['Leaf Number'] == 2
     assert result['Core Features'] == ['A']
 
+# Typed models have no exact atomic sets: the rest of the information is still there.
+def test_get_model_information_typed_model():
+    process_uvl_file('./public/assets/models/pizza.uvl')
+    result = json.loads(get_model_information_json())
+    assert result['Atomic Sets'].startswith('Not available')
+    assert result['Leaf Number'] == 11
+    assert {'Pizza', 'SpicyLvl', 'Normal'} <= set(result['Core Features'])
+
 # Test the generic facade dispatcher (replaces the former execute_pysat_operation path:
 # analysis operations are now addressed by facade method name + optional backend).
 @pytest.mark.parametrize('name,args,expected', [
@@ -184,14 +192,40 @@ def test_plugin_catalog_input_specs():
     assert operations['feature_ancestors']['inputs'][0]['kind'] == 'feature'
 
 
+# These operations take an optional partial configuration, which the input form cannot ask
+# for: only that input is left out, not the operation. The ones that need a configuration
+# are run from the configuration panel.
+def test_plugin_catalog_optional_configuration():
+    from public.flamapy.flamapy_ide import get_plugin_catalog
+    operations = {op['method']: op for op in json.loads(get_plugin_catalog())['operations']}
+    for name in ('configurations', 'configurations_number'):
+        assert operations[name]['inputs'] == []
+        assert 'bdd' in operations[name]['backends']
+    assert 'sampling' in operations
+    assert not {'satisfiable_configuration', 'commonality', 'filter'} & set(operations)
+
+
+# Only the solvers make a tab, not the diagnosis plugin that comes with flamapy-sat.
+def test_plugin_catalog_solvers():
+    from public.flamapy.flamapy_ide import get_plugin_catalog
+    assert [p['backend'] for p in json.loads(get_plugin_catalog())['plugins']] == ['bdd', 'sat', 'z3']
+
+
 # with_data returns the display text plus the raw result as plain JSON data.
 def test_execute_facade_operation_with_data():
     process_uvl_file('./tests/test_models/uvlfile.uvl')
-    plain = json.loads(execute_facade_operation('metrics', '{}'))
-    both = json.loads(execute_facade_operation('metrics', '{}', True))
+    plain = json.loads(execute_facade_operation('backbone', '{}'))
+    both = json.loads(execute_facade_operation('backbone', '{}', True))
     assert both['display'] == plain
-    assert isinstance(both['data'], list) and isinstance(both['data'][0], dict)
-    assert {'name', 'result'} <= set(both['data'][0])
+    assert both['data'] == {'core': ['A'], 'dead': []}
+
+
+# A list of records (e.g. from a plugin operation) is a table with a column per key.
+def test_records_as_view():
+    from public.flamapy.flamapy_ide import _result_view
+    assert _result_view('records', [{'name': 'a', 'size': 1}, {'name': 'b', 'extra': [1, 2]}]) == {
+        'kind': 'table', 'columns': ['Name', 'Size', 'Extra'],
+        'rows': [['a', 1, None], ['b', None, '1, 2']]}
 
 
 # as_view returns an OperationResult, so the output panel shows flamapy's operations with
@@ -214,7 +248,6 @@ def test_execute_facade_operation_as_view():
     probability = view('feature_inclusion_probability')
     assert probability['columns'] == ['Name', 'Feature inclusion probability']
     assert ['A', 1.0] in probability['rows']
-    metrics = view('metrics')
-    assert metrics['kind'] == 'table' and metrics['columns'][:2] == ['Name', 'Documentation']
+    assert view('backbone')['rows'] == [['core', 'A'], ['dead', '']]
     assert view('satisfiable') == {'kind': 'text', 'value': 'True'}
     assert view('no_such_operation') == {'kind': 'text', 'value': "Unknown operation 'no_such_operation'."}

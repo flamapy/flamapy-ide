@@ -16,7 +16,7 @@ const catalog = {
     { backend: "sdd", name: "sdd_metamodel", extension: "sdd" },
   ],
   operations: [
-    { method: "metrics", operation: "Metrics", structural: true, backends: [], inputs: [] },
+    { method: "max_depth", operation: "MaxDepth", structural: true, backends: [], inputs: [] },
     { method: "atomic_sets", operation: "AtomicSets", structural: true, backends: [], inputs: [] },
     { method: "satisfiable", operation: "Satisfiable", structural: false, backends: ["sat", "bdd", "z3", "sdd"], inputs: [] },
     { method: "backbone", operation: "Backbone", structural: false, backends: ["sat"], inputs: [] },
@@ -55,7 +55,7 @@ describe("installedBackends", () => {
 describe("structuralOperationsFromCatalog", () => {
   it("returns curated structural ops in menu order", () => {
     const ops = structuralOperationsFromCatalog(catalog);
-    expect(ops.map((o) => o.method)).toEqual(["metrics", "atomic_sets"]);
+    expect(ops.map((o) => o.method)).toEqual(["atomic_sets", "max_depth"]);
     expect(ops.every((o) => !o.backendAware)).toBe(true);
   });
 });

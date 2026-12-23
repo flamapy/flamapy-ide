@@ -24,7 +24,6 @@ const CURATED_BACKENDS = new Set(["sat", "bdd", "z3"]);
 // curated entry's inputs replace the ones the bridge derives. Order here is menu order.
 const OPERATION_UI = {
   // Structural (no backend, always available)
-  metrics: { label: "Metrics" },
   atomic_sets: { label: "Atomic sets" },
   variation_points: { label: "Variation points" },
   leaf_features: { label: "Leaf features" },
@@ -77,7 +76,7 @@ const OPERATION_UI = {
 // Menu order for the built-in operations (any operation not listed sorts after,
 // by label). Separate lists so structural and analysis menus each stay ordered.
 const STRUCTURAL_ORDER = [
-  "metrics", "atomic_sets", "variation_points", "leaf_features",
+  "atomic_sets", "variation_points", "leaf_features",
   "average_branching_factor", "count_leafs", "max_depth",
   "estimated_number_of_configurations", "feature_ancestors",
 ];
