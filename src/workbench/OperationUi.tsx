@@ -3,6 +3,8 @@ import { useState } from 'react';
 import type { InputSpec, OperationResult } from '@flamapy/ide-plugin-api';
 // @ts-expect-error untyped JSX (web-ui); direct file import, the barrel pulls monaco
 import Modal from '@flamapy/web-ui/src/ui/Modal.jsx';
+// @ts-expect-error untyped JSX (web-ui)
+import ResultProvenance from '@flamapy/web-ui/src/ResultProvenance.jsx';
 
 /** Values the form offers for feature / attribute inputs, read from the current model. */
 export interface InputChoices {
@@ -337,8 +339,17 @@ function Meta({ meta }: { meta?: Record<string, unknown> }) {
   );
 }
 
-/** Renders an OperationResult in the output panel. */
+/** Renders an OperationResult in the output panel, with where it comes from. */
 export function OperationResultView({ result }: { result: OperationResult }) {
+  return (
+    <>
+      <ResultBody result={result} />
+      <ResultProvenance provenance={result.provenance} />
+    </>
+  );
+}
+
+function ResultBody({ result }: { result: OperationResult }) {
   switch (result.kind) {
     case 'text':
       return <pre className="font-mono whitespace-pre-wrap">{result.value}</pre>;

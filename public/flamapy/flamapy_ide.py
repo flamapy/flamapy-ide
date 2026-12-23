@@ -1,11 +1,11 @@
-import json, math, os
+import json, math, os, re
 from flamapy.interfaces.python import FLAMAFeatureModel
 from antlr4 import CommonTokenStream, FileStream
 from uvl.UVLCustomLexer import UVLCustomLexer
 from uvl.UVLPythonParser import UVLPythonParser
 from antlr4.error.ErrorListener import ErrorListener
 from flamapy.core.discover import DiscoverMetamodels
-from flamapy.core.exceptions import NoCompatibleBackendError
+from flamapy.core.exceptions import FlamaException, NoCompatibleBackendError
 from flamapy.metamodels.fm_metamodel.transformations import GlencoeReader, AFMReader, FeatureIDEReader, JSONReader, XMLReader, UVLReader, GlencoeWriter
 from flamapy.metamodels.configurator_metamodel.transformation import FmToConfigurator
 from flamapy.metamodels.fm_metamodel.operations import FMLanguageLevel
@@ -59,6 +59,12 @@ class CustomErrorListener(ErrorListener):
                 f"Line {line}:{column} - {msg}"
             )
             self.errors.append(error_message)
+def _without_api_advice(message):
+    """An error message of flamapy without its advice on arguments, which the IDE does not
+    offer: "Correct the model, or pass allow_malformed_model=True to ..." """
+    return re.sub(r"(?:,? or (?:pass|write with)|;) \w+=\w+[^.]*(?=\.|$)", "", str(message))
+
+
 def find_duplicates(items):
 	seen = set()
 	duplicates = set()
@@ -102,7 +108,7 @@ def process_uvl_file(file_path):
         # analyses. The IDE requests them separately via get_model_information_json.
         return json.dumps({'valid': True})
     except Exception as e:
-        error_message = str(e)
+        error_message = _without_api_advice(e)
         return json.dumps({'valid': False, 'errors': [error_message]})
 
         
@@ -431,6 +437,48 @@ def _result_view(name: str, result) -> dict:
     return {"kind": "text", "value": str(_cell(result))}
 
 
+def _solver_token(extension):
+    """The solver that a result comes from, as the IDE names it (None for structural operations)."""
+    if extension in (None, 'fm'):
+        return None
+    if extension == 'pysat_diagnosis':
+        return 'sat'
+    return _EXTENSION_TO_BACKEND.get(extension, extension)
+
+
+def _provenance(envelope) -> dict:
+    """Where a result comes from (a ResultProvenance, see @flamapy/ide-plugin-api): the solver
+    and, when the result is not exact, why."""
+    provenance = {"exact": envelope.exact}
+    solver = _solver_token(envelope.backend)
+    if solver:
+        provenance["solver"] = solver
+    if envelope.caveats:
+        provenance["caveats"] = list(envelope.caveats)
+    return provenance
+
+
+def _refusal(name: str, backend) -> str:
+    """Why no result is given for this model, with the solver to choose instead, if any."""
+    level = get_language_level(fm)
+    try:
+        other = _solver_token(fm.plan(name).target_extension)
+    except FlamaException:
+        other = None
+    if backend and other:
+        return ("{} would ignore some constraints of this model, whose language level is {}. "
+                "Choose the {} solver instead.").format(backend.upper(), level, other.upper())
+    return ("No installed solver can run this operation exactly on this model, whose language "
+            "level is {}.").format(level)
+
+
+def _call_facade(name: str, method, args: dict):
+    try:
+        return method(**args)
+    except NoCompatibleBackendError:
+        raise NoCompatibleBackendError(_refusal(name, args.get('backend'))) from None
+
+
 def execute_facade_operation(
     name: str, args_json: str = "{}", with_data: bool = False, as_view: bool = False
 ):
@@ -442,16 +490,17 @@ def execute_facade_operation(
 
     With ``with_data`` the result is ``{"display": <as without>, "data": <the raw
     result as plain JSON>}``, so IDE plugins get structured results, not display text.
-    With ``as_view`` it is an OperationResult for the IDE's output panel.
+    With ``as_view`` it is an OperationResult for the IDE's output panel, with its provenance.
     """
     args = json.loads(args_json) if args_json else {}
     method = getattr(fm, name, None)
     if not callable(method):
         message = "Unknown operation '{}'.".format(name)
         return json.dumps({"kind": "text", "value": message} if as_view else message)
-    result = method(**args).value
+    envelope = _call_facade(name, method, args)
+    result = envelope.value
     if as_view:
-        return json.dumps(_result_view(name, result))
+        return json.dumps({**_result_view(name, result), "provenance": _provenance(envelope)})
     display = _serialize_facade_result(result)
     if not with_data:
         return display
@@ -474,16 +523,19 @@ def execute_facade_operation_with_config(
     if not callable(method):
         return json.dumps("Unknown operation '{}'.".format(name))
     args.update(configs)
-    return _serialize_facade_result(method(**args).value)
+    return _serialize_facade_result(_call_facade(name, method, args).value)
 
 
 def execute_export_transformation(transformation: str):
     dm = DiscoverMetamodels()
     feature_model = fm.fm_model
-    if transformation == 'gfm.json':
-        result = GlencoeWriter('exported_model.{}'.format(transformation), fm.fm_model).transform()
-    else:
-        result = dm.use_transformation_m2t(feature_model,'exported_model.{}'.format(transformation))
+    try:
+        if transformation == 'gfm.json':
+            result = GlencoeWriter('exported_model.{}'.format(transformation), fm.fm_model).transform()
+        else:
+            result = dm.use_transformation_m2t(feature_model,'exported_model.{}'.format(transformation))
+    except FlamaException as error:
+        raise type(error)(_without_api_advice(error)) from None
     os.remove('exported_model.{}'.format(transformation))
     return result
 
@@ -558,27 +610,23 @@ def get_numerical_attributes():
         return list(attributes)
 
 def get_configuration_distribution():
-    dm = DiscoverMetamodels()
-    bdd_model = dm.use_transformation_m2m(fm.fm_model, 'bdd')
-    operation = dm.get_operation(bdd_model, 'BDDProductDistribution')
-    operation.execute(bdd_model)
-    configdist = operation.product_distribution()
-    descriptive_stats = operation.descriptive_statistics()
-    dist_stats = {e: round(v, 2) for e, v in descriptive_stats.items()}
-    return {'x': list(range(len(configdist))), 'y': configdist, 'descriptive_statistics': dist_stats}
+    from flamapy.metamodels.bdd_metamodel.operations.bdd_product_distribution import descriptive_statistics
+
+    envelope = fm.product_distribution()
+    configdist = envelope.value
+    dist_stats = {e: round(v, 2) for e, v in descriptive_statistics(configdist).items()}
+    return {'x': list(range(len(configdist))), 'y': configdist, 'descriptive_statistics': dist_stats,
+            'provenance': _provenance(envelope)}
 
 def get_feature_inclusion_probabilities():
-    dm = DiscoverMetamodels()
-    bdd_model = dm.use_transformation_m2m(fm.fm_model, 'bdd')
-    operation = dm.get_operation(bdd_model, 'BDDFeatureInclusionProbability')
-    operation.execute(bdd_model)
-    prob = operation.get_result()
+    envelope = fm.feature_inclusion_probability()
+    prob = envelope.value
     n_features = len(prob)
     x_axis = [x / 100.0 for x in range(0, 101, 1)]
     y_axis = [round(sum(math.isclose(x, round(p, 2), abs_tol=1e-4) for p in prob.values()) / n_features, 2) * 100 for x in x_axis]
     colors = ['rgb(231, 74, 59)'] + ['rgb(126, 157, 188)'] * (len(x_axis) - 2) + ['rgb(28, 200, 138)']
     colors[50] = 'rgb(246, 194, 62)'
-    return {'x': x_axis, 'y': y_axis, 'colors': colors}
+    return {'x': x_axis, 'y': y_axis, 'colors': colors, 'provenance': _provenance(envelope)}
 
 def get_feature_flow_map(attribute_name: str):
     def get_feature_value(feature):

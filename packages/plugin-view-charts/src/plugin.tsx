@@ -1,5 +1,5 @@
 import { createElement, useEffect, useState, type ComponentType } from 'react';
-import type { Disposable, FlamapyPlugin, PluginContext } from '@flamapy/ide-plugin-api';
+import type { Disposable, FlamapyPlugin, PluginContext, ResultProvenance as Provenance } from '@flamapy/ide-plugin-api';
 import {
   Analysis,
   Catalog,
@@ -16,6 +16,8 @@ import ProductDistributionChart from '@flamapy/web-ui/src/ProductDistributionCha
 import FeatureInclusionProbabilitiesChart from '@flamapy/web-ui/src/FeatureInclusionProbabilitiesChart.jsx';
 // @ts-expect-error untyped JSX
 import ParetoFrontChart from '@flamapy/web-ui/src/ParetoFrontChart.jsx';
+// @ts-expect-error untyped JSX
+import ResultProvenance from '@flamapy/web-ui/src/ResultProvenance.jsx';
 // @ts-expect-error untyped JSX
 import AttributeOptimizationModal from './ui/AttributeOptimizationModal.jsx';
 
@@ -67,7 +69,14 @@ function makeFetchedChartView(options: {
         </div>
       );
     }
-    return createElement(chart, { data });
+    return (
+      <div>
+        <div className="px-6">
+          <ResultProvenance provenance={(data as { provenance?: Provenance }).provenance} />
+        </div>
+        {createElement(chart, { data })}
+      </div>
+    );
   };
 }
 

@@ -3,6 +3,7 @@ import {
   formatFacadeResult,
   executeRestOperation,
   executeRestOperationWithConfig,
+  executeRestOperationWithProvenance,
 } from "./computeBackend";
 
 // formatFacadeResult is a JS port of _serialize_facade_result in
@@ -111,6 +112,18 @@ describe("REST transport", () => {
     const form = fetch.mock.calls[0][1].body;
     const file = form.get("configuration");
     expect(await file.text()).toBe("A,true\nB,false");
+  });
+
+  it("reads where the result comes from in the headers of flamapy-rest 3", async () => {
+    const run = (headers) => {
+      fetch.mockResolvedValue({ ok: true, status: 200, text: async () => "3", headers: new Headers(headers) });
+      return executeRestOperationWithProvenance({ baseUrl: "https://x.org", method: "m", modelText: "m" });
+    };
+    expect(
+      await run({ "X-Flamapy-Exact": "false", "X-Flamapy-Backend": "pysat", "X-Flamapy-Caveats": '["approximate"]' })
+    ).toEqual({ display: 3, provenance: { exact: false, solver: "sat", caveats: ["approximate"] } });
+    expect((await run({ "X-Flamapy-Exact": "true", "X-Flamapy-Backend": "fm" })).provenance).toEqual({ exact: true });
+    expect((await run({})).provenance).toBeUndefined();
   });
 
   it("treats a 404 as a null facade result (renders the explanation)", async () => {

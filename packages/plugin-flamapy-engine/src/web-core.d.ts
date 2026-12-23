@@ -31,12 +31,12 @@ declare module '@flamapy/web-core' {
   export function saveBackend(backend: string): void;
   export function loadRestUrl(): string;
   export function saveRestUrl(url: string): void;
-  export function executeRestOperation(options: {
+  export function executeRestOperationWithProvenance(options: {
     baseUrl: string;
     method: string;
     modelText: string;
     args?: Record<string, unknown>;
-  }): Promise<unknown>;
+  }): Promise<{ display: unknown; provenance?: import('@flamapy/ide-plugin-api').ResultProvenance }>;
   export function executeRestOperationWithConfig(options: {
     baseUrl: string;
     method: string;

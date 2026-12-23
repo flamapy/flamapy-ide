@@ -116,3 +116,26 @@ describe('resultText', () => {
     expect(resultText({ kind: 'text', value: 'True' })).toBe('True');
   });
 });
+
+describe('where a result comes from', () => {
+  it('names the solver, and warns about a result that is not exact', () => {
+    const { rerender } = render(
+      <OperationResultView result={{ kind: 'text', value: '3', provenance: { exact: true, solver: 'bdd' } }} />,
+    );
+    expect(screen.getByText('Solver: BDD')).toBeTruthy();
+    expect(screen.queryByRole('note')).toBeNull();
+
+    rerender(
+      <OperationResultView
+        result={{ kind: 'text', value: '3', provenance: { exact: false, caveats: ['approximate algorithm'] } }}
+      />,
+    );
+    expect(screen.getByRole('note').textContent).toBe('Not exact: approximate algorithm');
+    expect(screen.queryByText(/Solver/)).toBeNull();
+  });
+
+  it('shows nothing for the results of plugins that do not say it', () => {
+    const { container } = render(<OperationResultView result={{ kind: 'text', value: '3' }} />);
+    expect(container.textContent).toBe('3');
+  });
+});

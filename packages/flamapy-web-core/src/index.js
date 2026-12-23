@@ -5,4 +5,5 @@
 export { createWorkerClient } from "./workerClient";
 export { useWorkerClient } from "./useWorkerClient";
 export * from "./computeBackend";
+export { readablePythonError } from "./pythonError";
 export * from "./operationCatalog";

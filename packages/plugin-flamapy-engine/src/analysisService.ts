@@ -1,13 +1,13 @@
 import {
   REST,
-  executeRestOperation,
   executeRestOperationWithConfig,
+  executeRestOperationWithProvenance,
   loadBackend,
   loadRestUrl,
   saveBackend,
   saveRestUrl,
 } from '@flamapy/web-core';
-import type { Disposable, DocumentStore, OperationResult } from '@flamapy/ide-plugin-api';
+import type { Disposable, DocumentStore, OperationResult, ResultProvenance } from '@flamapy/ide-plugin-api';
 
 import type {
   AnalysisService,
@@ -16,12 +16,18 @@ import type {
   ValidationResult,
 } from './services';
 
+interface RestResult {
+  display: unknown;
+  provenance?: ResultProvenance;
+}
+
 // The REST API returns display text (a value, or a list of lines): a one-column table for
 // lists, text otherwise.
-function restResultView(label: string, display: unknown): OperationResult {
+function restResultView(label: string, result: RestResult): OperationResult {
+  const { display, provenance } = result;
   return Array.isArray(display)
-    ? { kind: 'table', columns: [label], rows: display.map((line) => [line]) }
-    : { kind: 'text', value: String(display) };
+    ? { kind: 'table', columns: [label], rows: display.map((line) => [line]), provenance }
+    : { kind: 'text', value: String(display), provenance };
 }
 
 function listenerSet(): { add(l: () => void): Disposable; fire(): void } {
@@ -94,8 +100,8 @@ export function createAnalysisService(options: {
       : action.args || {};
   }
 
-  function runRest(action: OperationAction, args: Record<string, unknown>): Promise<unknown> {
-    return executeRestOperation({
+  function runRest(action: OperationAction, args: Record<string, unknown>): Promise<RestResult> {
+    return executeRestOperationWithProvenance({
       baseUrl: restApiUrl,
       method: action.method as string,
       modelText: documents.getText(),
@@ -154,8 +160,8 @@ export function createAnalysisService(options: {
       const args = argsFor(action);
       if (computeBackend === REST) {
         // The REST API returns the result itself: it is both what to show and the data.
-        const result = await runRest(action, args);
-        return { display: result, data: result };
+        const { display } = await runRest(action, args);
+        return { display, data: display };
       }
       const response = (await worker.call('executeFacadeOperation', {
         ...action,

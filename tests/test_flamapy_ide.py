@@ -1,5 +1,6 @@
 import pytest
 import json
+from flamapy.core.exceptions import FlamaException, NoCompatibleBackendError
 from public.flamapy.flamapy_ide import (
     process_uvl_file, execute_facade_operation,
     execute_facade_operation_with_config, feature_tree,
@@ -242,12 +243,50 @@ def test_execute_facade_operation_as_view():
     sample = view('sampling', {'size': 2})
     assert sample['kind'] == 'configurations'
     assert all('deselected' in c or len(c['selected']) == 3 for c in sample['configurations'])
-    assert view('minimum_configuration') == {'kind': 'configuration', 'selected': ['A']}
-    assert view('core_features') == {'kind': 'table', 'columns': ['Core features'], 'rows': [['A']]}
+    sat = {'provenance': {'exact': True, 'solver': 'sat'}}
+    assert view('minimum_configuration') == {'kind': 'configuration', 'selected': ['A'], **sat}
+    assert view('core_features', {'backend': 'sat'}) == {'kind': 'table', 'columns': ['Core features'], 'rows': [['A']], **sat}
     assert view('dead_features')['rows'] == []
     probability = view('feature_inclusion_probability')
     assert probability['columns'] == ['Name', 'Feature inclusion probability']
     assert ['A', 1.0] in probability['rows']
     assert view('backbone')['rows'] == [['core', 'A'], ['dead', '']]
-    assert view('satisfiable') == {'kind': 'text', 'value': 'True'}
+    assert view('satisfiable', {'backend': 'sat'}) == {'kind': 'text', 'value': 'True', **sat}
+    assert view('estimated_number_of_configurations')['provenance'] == {
+        'exact': False, 'caveats': ['approximate algorithm']}
     assert view('no_such_operation') == {'kind': 'text', 'value': "Unknown operation 'no_such_operation'."}
+
+
+# A solver that would ignore constraints refuses the model: the message is for the IDE's
+# user, who has solver tabs and no arguments to pass.
+def test_refusals_name_the_solver_to_choose():
+    process_uvl_file('./public/assets/models/pizza.uvl')
+    with pytest.raises(NoCompatibleBackendError, match='SAT would ignore .* Choose the Z3 solver instead'):
+        execute_facade_operation('satisfiable', '{"backend": "sat"}', False, True)
+    with pytest.raises(NoCompatibleBackendError, match='No installed solver can run this operation exactly'):
+        execute_facade_operation('atomic_sets')
+
+
+def test_errors_have_no_advice_on_arguments(tmp_path):
+    model = tmp_path / 'model.uvl'
+    model.write_text('features\n    R\n        optional\n            A\n            A\n')
+    [error] = json.loads(process_uvl_file(str(model)))['errors']
+    assert "'A' is declared twice" in error and error.endswith('Correct the model.')
+    model.write_text('features\n    R\n        optional\n            A\n        or\n            B\n            C\n')
+    process_uvl_file(str(model))
+    with pytest.raises(FlamaException, match='without restructuring the model') as refusal:
+        execute_export_transformation('gfm.json')
+    assert '=True' not in str(refusal.value)
+    process_uvl_file('./public/assets/models/pizza.uvl')
+    with pytest.raises(FlamaException, match='The UVL writer keeps them.$'):
+        execute_export_transformation('gfm.json')
+
+
+# The charts use a BDD, which ignores the constraints on numbers: they must say so.
+@pytest.mark.parametrize('chart', [get_configuration_distribution, get_feature_inclusion_probabilities])
+def test_charts_say_when_they_are_not_exact(chart):
+    process_uvl_file('./tests/test_models/uvlfile.uvl')
+    assert chart()['provenance'] == {'exact': True, 'solver': 'bdd'}
+    process_uvl_file('./public/assets/models/pizza.uvl')
+    provenance = chart()['provenance']
+    assert not provenance['exact'] and 'ignored' in provenance['caveats'][0]

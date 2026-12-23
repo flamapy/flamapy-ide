@@ -250,17 +250,28 @@ export interface ResultConfiguration {
   meta?: Record<string, unknown>;
 }
 
+/** Where a result comes from. The shell shows it under the result. */
+export interface ResultProvenance {
+  /** False when the result is an approximation, or ignores part of the model. */
+  exact: boolean;
+  /** Why it is not exact, one reason each. */
+  caveats?: string[];
+  /** The solver that computed it, e.g. `sat`. */
+  solver?: string;
+}
+
 /**
  * What an operation hands back for the shell to show in the output panel. flamapy's own
  * operations are shown with the same views (lists of features as tables, sampling as
  * configurations, ...).
  */
-export type OperationResult =
+export type OperationResult = (
   | { kind: 'text'; value: string }
   | { kind: 'json'; value: unknown }
   | { kind: 'table'; columns: string[]; rows: unknown[][] }
   | ({ kind: 'configuration' } & ResultConfiguration)
-  | { kind: 'configurations'; configurations: ResultConfiguration[] };
+  | { kind: 'configurations'; configurations: ResultConfiguration[] }
+) & { provenance?: ResultProvenance };
 
 export interface OperationRunContext {
   /** Aborted when the user presses Stop. */

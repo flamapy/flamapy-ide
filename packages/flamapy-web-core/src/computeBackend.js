@@ -96,6 +96,24 @@ export function formatFacadeResult(raw) {
 
 // --- REST transport --------------------------------------------------------
 
+// The solver names of the IDE for the model extensions that are called otherwise.
+const SOLVER_OF_EXTENSION = { pysat: "sat", pysat_diagnosis: "sat" };
+
+// flamapy-rest sends where a result comes from in headers (a 2.x server sends none):
+// a ResultProvenance, see @flamapy/ide-plugin-api.
+function provenanceFrom(headers) {
+  const exact = headers?.get("X-Flamapy-Exact");
+  if (!exact) return undefined;
+  const backend = headers.get("X-Flamapy-Backend");
+  const caveats = headers.get("X-Flamapy-Caveats");
+  return {
+    exact: exact === "true",
+    ...(backend && backend !== "fm" ? { solver: SOLVER_OF_EXTENSION[backend] ?? backend } : {}),
+    ...(caveats ? { caveats: JSON.parse(caveats) } : {}),
+  };
+}
+
+// Returns { value, provenance }.
 async function postOperation(baseUrl, method, modelText, fields, files) {
   const form = new FormData();
   form.append("model", new Blob([modelText], { type: "text/plain" }), "model.uvl");
@@ -126,7 +144,7 @@ async function postOperation(baseUrl, method, modelText, fields, files) {
   const body = await response.text();
   // A null facade result is surfaced by flamapy-rest as 404 {"error": ...};
   // treat it the same as the WASM "could not be computed" path.
-  if (response.status === 404) return null;
+  if (response.status === 404) return { value: null };
   if (!response.ok) {
     let message = body;
     try {
@@ -137,15 +155,20 @@ async function postOperation(baseUrl, method, modelText, fields, files) {
     }
     throw new Error(`REST API error ${response.status}: ${message}`);
   }
-  return JSON.parse(body);
+  return { value: JSON.parse(body), provenance: provenanceFrom(response.headers) };
 }
 
 // Run a plain analysis operation (scalar args only) against the REST API.
-export async function executeRestOperation({ baseUrl, method, modelText, args = {} }) {
+export async function executeRestOperation(request) {
+  return (await executeRestOperationWithProvenance(request)).display;
+}
+
+// The same, as { display, provenance }.
+export async function executeRestOperationWithProvenance({ baseUrl, method, modelText, args = {} }) {
   const fields = {};
   for (const [key, value] of Object.entries(args)) fields[fieldName(key)] = value;
-  const raw = await postOperation(baseUrl, method, modelText, fields, {});
-  return formatFacadeResult(raw);
+  const { value, provenance } = await postOperation(baseUrl, method, modelText, fields, {});
+  return { display: formatFacadeResult(value), provenance };
 }
 
 // Run a configuration-driven operation; the {feature: value} selection is sent
@@ -163,6 +186,6 @@ export async function executeRestOperationWithConfig({
     .map(([feature, value]) => `${feature},${value}`)
     .join("\n");
   const files = { configuration: { content: csv, filename: "configuration.csvconf" } };
-  const raw = await postOperation(baseUrl, method, modelText, fields, files);
-  return formatFacadeResult(raw);
+  const { value } = await postOperation(baseUrl, method, modelText, fields, files);
+  return formatFacadeResult(value);
 }

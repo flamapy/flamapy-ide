@@ -2,6 +2,8 @@
 // components; the flamapy-engine plugin uses it directly (plugins activate outside
 // React). One instance owns one Worker plus the msgId-keyed pending-promise map.
 
+import { readablePythonError } from "./pythonError";
+
 // Pyodide can interrupt running Python via a SharedArrayBuffer, but SAB needs
 // the page to be cross-origin isolated (COOP/COEP headers — set by the vite dev
 // server and the Docker nginx; NOT available on GitHub Pages). When the buffer
@@ -73,7 +75,7 @@ export function createWorkerClient(options = {}) {
       const entry = pending.get(msgId);
       if (!entry) return;
       pending.delete(msgId);
-      error ? entry.reject(new Error(error)) : entry.resolve(results);
+      error ? entry.reject(new Error(readablePythonError(error))) : entry.resolve(results);
     };
   }
 
