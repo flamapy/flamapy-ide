@@ -5,10 +5,13 @@ import { Editor } from "@monaco-editor/react";
 import * as Y from "yjs";
 import { WebsocketProvider } from "y-websocket";
 import { MonacoBinding } from "y-monaco";
+import { markerRange } from "./markerRange";
 
 // Validation parses the model and rebuilds it in Pyodide — far too heavy to run
 // on every keystroke, so editor changes are debounced.
 const VALIDATE_DEBOUNCE_MS = 400;
+
+const NO_MARKERS = [];
 
 function UVLEditor({
   editorRef,
@@ -19,6 +22,7 @@ function UVLEditor({
   onEditorMount,
   onContentChange,
   darkMode,
+  markers = NO_MARKERS,
 }) {
   const collabRefs = useRef({ provider: null, ydoc: null });
   const monacoRef = useRef(null);
@@ -57,9 +61,31 @@ function UVLEditor({
     }
   }, [darkMode]);
 
+  // Underline the problems of the model, with the message on hover.
+  const markersRef = useRef(markers);
+  markersRef.current = markers;
+  function showMarkers() {
+    const monaco = monacoRef.current;
+    const model = editorRef.current?.getModel();
+    if (!monaco || !model) return;
+    const severities = {
+      error: monaco.MarkerSeverity.Error,
+      warning: monaco.MarkerSeverity.Warning,
+      info: monaco.MarkerSeverity.Info,
+    };
+    monaco.editor.setModelMarkers(model, "problems", markersRef.current.map((marker) => ({
+      ...markerRange(marker, model),
+      message: marker.message,
+      severity: severities[marker.severity],
+    })));
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(showMarkers, [markers]);
+
   function handleEditorDidMount(editor, monaco) {
     editorRef.current = editor;
     monacoRef.current = monaco;
+    showMarkers();
     monaco.editor.setTheme(darkMode ? "vs-dark" : "vs");
     onEditorMount?.();
     monaco.languages.register({ id: "uvl" });

@@ -24,6 +24,7 @@ import { createWorkbench } from "@flamapy/ide-plugin-api";
 import { builtinPlugins } from "./builtinPlugins";
 import { useContributionStore } from "./useContributionStore";
 import { useEngine } from "./useEngine";
+import { useProblems } from "./useProblems";
 import { useShareLinks } from "./useShareLinks";
 import { loadRememberedRemotePlugins, pluginEnablement } from "./remotePlugins";
 import { saveFile, storage } from "./webHost";
@@ -157,6 +158,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
   }, []);
 
   const engine = useEngine(workbench);
+  const problems = useProblems(workbench.problems);
   const { isLoaded, isBusy, pluginCatalog, validation, restApiUrl, selectedSolver } = engine;
   const computeBackend = engine.computeBackend ?? WASM;
 
@@ -608,6 +610,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
               onEditorMount={() => setIsEditorReady(true)}
               onContentChange={(text) => workbench.documents.setText(text, "editor")}
               darkMode={darkMode}
+              markers={problems}
             />
             <ViewOutlet store={workbench.stores.views} activeViewId={currentView} />
           </div>

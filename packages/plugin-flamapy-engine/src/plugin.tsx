@@ -1,4 +1,4 @@
-import type { FlamapyPlugin, Marker, PluginContext } from '@flamapy/ide-plugin-api';
+import type { FlamapyPlugin, PluginContext } from '@flamapy/ide-plugin-api';
 import { createWorkerClient, DEFAULT_REST_URL } from '@flamapy/web-core';
 import { createElement } from 'react';
 
@@ -10,8 +10,8 @@ import {
   EngineWorker,
   OPEN_BACKEND_SETTINGS,
   type ConfiguratorService,
-  type ValidationResult,
 } from './services';
+import { markersFrom } from './markers';
 import { createWorkerServices, type FlamapyEngineHost } from './workerService';
 // @ts-expect-error untyped JSX components
 import BackendSettingsModal from './ui/BackendSettingsModal.jsx';
@@ -32,21 +32,6 @@ const infoIcon = createElement(
     d: 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
   }),
 );
-
-function markersFrom(validation: ValidationResult | null): Marker[] {
-  if (!validation || validation.valid) {
-    return [];
-  }
-  const errors = (validation.errors ?? []).map(
-    (message): Marker => ({ message: String(message), severity: 'error' }),
-  );
-  const warnings = validation.warnings
-    ? (Array.isArray(validation.warnings) ? validation.warnings : [validation.warnings]).map(
-        (message): Marker => ({ message: String(message), severity: 'warning' }),
-      )
-    : [];
-  return [...errors, ...warnings];
-}
 
 /**
  * The flamapy analysis engine as a workbench plugin: owns the Pyodide worker (and the
@@ -95,7 +80,7 @@ export const createFlamapyEnginePlugin = (host: FlamapyEngineHost): FlamapyPlugi
     // Validation results surface as problem markers.
     ctx.subscriptions.push(
       analysis.onValidationChange(() => {
-        ctx.shell.problems.set('flamapy', markersFrom(analysis.validation));
+        ctx.shell.problems.set('flamapy', markersFrom(analysis.validation, ctx.shell.documents.getText()));
       }),
     );
 
