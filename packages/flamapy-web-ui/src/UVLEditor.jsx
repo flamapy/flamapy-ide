@@ -5,6 +5,7 @@ import { Editor } from "@monaco-editor/react";
 import * as Y from "yjs";
 import { WebsocketProvider } from "y-websocket";
 import { MonacoBinding } from "y-monaco";
+import { followIndentation, INDENTATION } from "./indentation";
 import { markerRange } from "./markerRange";
 
 // Validation parses the model and rebuilds it in Pyodide — far too heavy to run
@@ -85,6 +86,7 @@ function UVLEditor({
   function handleEditorDidMount(editor, monaco) {
     editorRef.current = editor;
     monacoRef.current = monaco;
+    followIndentation(editor.getModel());
     showMarkers();
     monaco.editor.setTheme(darkMode ? "vs-dark" : "vs");
     onEditorMount?.();
@@ -267,10 +269,7 @@ function UVLEditor({
           theme={darkMode ? "vs-dark" : "vs"}
           onMount={handleEditorDidMount}
           onChange={handleChange}
-          options={{
-            insertSpaces: false,
-            tabSize: 4,
-          }}
+          options={INDENTATION}
         />
       </div>
     </div>
