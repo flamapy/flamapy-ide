@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import CustomButton from "./CustomButton";
 import Question from "./Question";
 import Information from "./Information";
@@ -14,6 +14,7 @@ function Wizard({ call, setHistory, saveFile, finishLabel = "Download configurat
     msg: `Preparing configurator for the model`,
   });
   const [configuration, setConfiguration] = useState(null);
+  const isAsking = useRef(false);
 
   useEffect(() => {
     call("startConfigurator").then((result) => {
@@ -26,6 +27,19 @@ function Wizard({ call, setHistory, saveFile, finishLabel = "Download configurat
   // call is stable (useCallback), so this runs once on mount
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // One at a time: a second click would give the same answer to the next question.
+  async function oneAtATime(task) {
+    if (isAsking.current) return;
+    isAsking.current = true;
+    try {
+      await task();
+    } catch (error) {
+      setMessage({ type: "error", msg: error.message });
+    } finally {
+      isAsking.current = false;
+    }
+  }
 
   async function answerQuestion() {
     if (!isImported) return;
@@ -68,7 +82,7 @@ function Wizard({ call, setHistory, saveFile, finishLabel = "Download configurat
 
   async function nextQuestion() {
     if (isImported && currentQuestion) {
-      await answerQuestion();
+      await oneAtATime(answerQuestion);
     } else {
       downloadConfiguration();
     }
@@ -76,7 +90,7 @@ function Wizard({ call, setHistory, saveFile, finishLabel = "Download configurat
 
   async function previousQuestion() {
     if (isImported) {
-      await undoAnswer();
+      await oneAtATime(undoAnswer);
     }
   }
 
