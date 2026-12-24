@@ -1,4 +1,4 @@
-import json, math, os, re
+import json, math, os, re, warnings
 from flamapy.interfaces.python import FLAMAFeatureModel
 from antlr4 import CommonTokenStream, FileStream
 from uvl.UVLCustomLexer import UVLCustomLexer
@@ -74,44 +74,53 @@ def find_duplicates(items):
 		else:
 			seen.add(item)
 	return list(duplicates)
-# Function to process UVL file
+
+
+def _syntax_problems(file_path):
+    """Every syntax error of a model, with its line, and the warnings. This parser is many
+    times slower than flamapy's reader: only for models that the reader refuses."""
+    listener = CustomErrorListener()
+    lexer = UVLCustomLexer(FileStream(file_path, encoding="utf-8"))
+    lexer.removeErrorListeners()
+    lexer.addErrorListener(listener)
+    parser = UVLPythonParser(CommonTokenStream(lexer))
+    parser.removeErrorListeners()
+    parser.addErrorListener(listener)
+    parser.featureModel()
+    return listener
+
+
+def _read_model(file_path):
+    # The reader only warns about the characters it cannot read, and goes on without them.
+    # Here they are errors: the model would not be the one that the user sees.
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=".*skipped characters", category=UserWarning)
+        return FLAMAFeatureModel(file_path)
+
+
+# Function to process UVL file. Model metrics are NOT computed here: validation runs on
+# (debounced) keystrokes and some metrics (core features, atomic sets) are full analyses.
+# The IDE requests them separately (get_metric).
 def process_uvl_file(file_path):
+    global fm
     try:
-        input_stream = FileStream(file_path)
-        lexer = UVLCustomLexer(input_stream)
+        model = _read_model(file_path)
+    except Exception as error:
+        try:
+            problems = _syntax_problems(file_path)
+        except Exception:
+            problems = CustomErrorListener()  # the reader's error is all there is
+        if problems.errors or problems.warnings:
+            return json.dumps({'valid': False, 'errors': problems.errors, 'warnings': problems.warnings})
+        return json.dumps({'valid': False, 'errors': [_without_api_advice(error)]})
+    fm = model
+    duplicated_features = find_duplicates(fm.fm_model.get_features())
+    if duplicated_features:
+        return json.dumps({'valid': False, 'errors': [
+            'The following feature is duplicated: {}'.format(name) for name in duplicated_features]})
+    return json.dumps({'valid': True})
 
-        error_listener = CustomErrorListener()
 
-        lexer.removeErrorListeners()
-        lexer.addErrorListener(error_listener)
-
-        stream = CommonTokenStream(lexer)
-        parser = UVLPythonParser(stream)
-
-        parser.removeErrorListeners()
-        parser.addErrorListener(error_listener)
-        
-        parser.featureModel()
-        if error_listener.errors or error_listener.warnings:
-            return json.dumps({'valid': False, 'errors': error_listener.errors, 'warnings': error_listener.warnings})
-        global fm
-        fm = FLAMAFeatureModel(file_path)
-        duplicated_features = find_duplicates(fm.fm_model.get_features())
-        if duplicated_features:
-            errors = []
-            for duplicated in duplicated_features:
-                errors.append('The following feature is duplicated: {}'.format(duplicated))
-            return json.dumps({'valid': False, 'errors': errors})
-
-        # Model metrics are NOT computed here: validation runs on (debounced)
-        # keystrokes and some metrics (core features, atomic sets) are full
-        # analyses. The IDE requests them separately via get_model_information_json.
-        return json.dumps({'valid': True})
-    except Exception as e:
-        error_message = _without_api_advice(e)
-        return json.dumps({'valid': False, 'errors': [error_message]})
-
-        
 _NOT_AVAILABLE = "Not available: no installed solver computes it exactly for this model"
 
 

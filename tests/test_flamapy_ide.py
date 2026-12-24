@@ -3,6 +3,7 @@ import os
 
 import pytest
 from flamapy.core.exceptions import FlamaException, NoCompatibleBackendError
+import flamapy_ide
 from flamapy_ide import (
     process_uvl_file, execute_facade_operation,
     execute_facade_operation_with_config, feature_tree,
@@ -339,3 +340,28 @@ def test_metrics_one_by_one_are_the_model_information():
     process_uvl_file('./tests/test_models/uvlfile.uvl')
     assert {name: json.loads(get_metric(name)) for name in json.loads(get_metric_names())} \
         == get_model_information()
+
+
+def test_accents_are_valid(tmp_path):
+    path = tmp_path / 'model.uvl'
+    path.write_text('// Un catálogo pequeño\nfeatures\n    "Tamaño"\n', encoding='utf-8')
+    assert json.loads(process_uvl_file(str(path))) == {'valid': True}
+
+
+@pytest.mark.parametrize('model,lines', [
+    ('features\n    _A\n', ['2:4']),  # the reader would skip the character
+    ('features\n    A@\n        optional\n            B$\n', ['2:5', '4:13']),
+    ('features\n    A\n        optionall\n            B\n    }\n', ['3:8']),
+])
+def test_syntax_errors_have_their_lines(tmp_path, model, lines):
+    path = tmp_path / 'model.uvl'
+    path.write_text(model)
+    result = json.loads(process_uvl_file(str(path)))
+    assert not result['valid']
+    for line in lines:
+        assert any('Line {} '.format(line) in error for error in result['errors'])
+
+
+def test_valid_models_do_not_need_the_slow_parser(monkeypatch):
+    monkeypatch.setattr(flamapy_ide, '_syntax_problems', lambda path: pytest.fail('slow parser'))
+    assert json.loads(process_uvl_file('./tests/test_models/uvlfile.uvl'))['valid']
