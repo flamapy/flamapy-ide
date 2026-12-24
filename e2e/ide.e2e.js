@@ -190,6 +190,15 @@ test("the graph shows the attributes the user chooses, and remembers them", asyn
   await expect(graph).not.toContainText(/maker|HD/);
 });
 
+test("says it when flamapy cannot start", async ({ page }) => {
+  await page.route("**/plugins.conf.json", (route) => route.abort());
+  await open(page, "model.uvl", PHONE);
+  await expect(output(page)).toContainText("Flamapy could not start", { timeout: 30_000 });
+  await expect(output(page)).toContainText("Reload the page");
+  await expect(footer(page)).toContainText("Flamapy could not start");
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+});
+
 test("a share link opens the same model", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openValid(page, PHONE);

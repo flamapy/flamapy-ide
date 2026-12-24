@@ -24,6 +24,8 @@ export interface EngineServices {
 export interface EngineSnapshot {
   services: EngineServices | null;
   isLoaded: boolean;
+  /** Why flamapy could not start. */
+  loadError: string | null;
   /** An operation has been running for a moment (validation, which follows typing, aside). */
   isBusy: boolean;
   pluginCatalog: unknown;
@@ -45,6 +47,7 @@ export function useEngine(workbench: Workbench): EngineSnapshot {
   const [services, setServices] = useState<EngineServices | null>(null);
   const [snapshot, setSnapshot] = useState({
     isLoaded: false,
+    loadError: null as string | null,
     pluginCatalog: null as unknown,
     validation: null as ValidationResult | null,
     computeBackend: null as string | null,
@@ -76,6 +79,7 @@ export function useEngine(workbench: Workbench): EngineSnapshot {
     const { worker, catalog, analysis } = services;
     const read = () => ({
       isLoaded: worker.isLoaded,
+      loadError: worker.loadError,
       pluginCatalog: catalog.catalog,
       validation: analysis.validation,
       computeBackend: analysis.computeBackend,

@@ -676,7 +676,7 @@ export function createPluginsView(workbench: Workbench) {
             ) : (
               <>
                 {!engineReady && (
-                  <p className="mt-3 text-[12px] text-gray-500 dark:text-gray-400">The analysis engine is starting…</p>
+                  <p className="mt-3 text-[12px] text-gray-500 dark:text-gray-400">{engine.loadError ? `The analysis engine could not start: ${engine.loadError}` : 'The analysis engine is starting…'}</p>
                 )}
                 <Section title={`Solvers (${flamapyPlugins.length})`}>{flamapyPlugins.map(flamapyCard)}</Section>
                 {wheelPlugins.length > 0 && (

@@ -3,6 +3,7 @@
 declare module '@flamapy/web-core' {
   export interface WorkerClientState {
     isLoaded: boolean;
+    loadError: string | null;
     pluginsConfig: unknown;
     pluginCatalog: unknown;
   }

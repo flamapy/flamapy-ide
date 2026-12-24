@@ -11,6 +11,8 @@ import { serviceId, type Disposable, type OperationResult } from '@flamapy/ide-p
 
 export interface EngineWorkerService {
   readonly isLoaded: boolean;
+  /** Why flamapy could not start; null while it starts and when it did. */
+  readonly loadError: string | null;
   onStateChange(listener: () => void): Disposable;
   /** Calls run one at a time. Aborting `signal` takes this one back, running or not. */
   call(action: string, data?: unknown, options?: { signal?: AbortSignal }): Promise<unknown>;

@@ -159,7 +159,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
 
   const engine = useEngine(workbench);
   const problems = useProblems(workbench.problems);
-  const { isLoaded, isBusy, pluginCatalog, validation, restApiUrl, selectedSolver } = engine;
+  const { isLoaded, loadError, isBusy, pluginCatalog, validation, restApiUrl, selectedSolver } = engine;
   const computeBackend = engine.computeBackend ?? WASM;
 
   const call = useCallback(
@@ -226,6 +226,15 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded]);
+
+  useEffect(() => {
+    if (!loadError) return;
+    setPanelTab("output");
+    setOutput({
+      label: "Flamapy could not start",
+      result: `Reload the page to try again. If it still fails, empty your browser's cache: it may have files of an earlier version. The error was: ${loadError}`,
+    });
+  }, [loadError]);
 
   // Editor content on startup: a URL ?model= param loads directly; a model cached by an
   // earlier session is only restored if the user says so (RestoreModelPrompt).
@@ -636,7 +645,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
             output={output}
             problems={problems}
             onOpenProblem={openProblem}
-            isAwaiting={isRunning || isBusy || !isImported || !isLoaded}
+            isAwaiting={isRunning || isBusy || !isImported || (!isLoaded && !loadError)}
             handleResize={handleResize}
             handleStop={interruptExecution}
           />
@@ -647,7 +656,8 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
 
       <StatusBar
         isLoaded={isLoaded}
-        isAwaiting={isRunning || isBusy || !isImported || !isLoaded}
+        loadError={loadError}
+        isAwaiting={isRunning || isBusy || !isImported || (!isLoaded && !loadError)}
         validation={validation}
         problems={problems}
         onShowProblems={() => setPanelTab("problems")}

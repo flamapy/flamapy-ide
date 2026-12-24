@@ -97,10 +97,31 @@ describe("createWorkerClient", () => {
     workers[0].emit({ status: "loaded", pluginsConfig: { core: {} }, pluginCatalog: { ops: 1 } });
     expect(client.getState()).toEqual({
       isLoaded: true,
+      loadError: null,
       pluginsConfig: { core: {} },
       pluginCatalog: { ops: 1 },
     });
     expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it("says why flamapy could not start, until a restart", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { client, workers } = makeClient();
+    const listener = vi.fn();
+    client.onStateChange(listener);
+    const waiting = client.call("getFeatures");
+    workers[0].emit({
+      status: "error",
+      exception: new Error("Traceback (most recent call last):\n  File\nImportError: no flamapy\n"),
+    });
+    await expect(waiting).rejects.toThrow("ImportError: no flamapy");
+    expect(client.getState()).toMatchObject({ isLoaded: false, loadError: "ImportError: no flamapy" });
+    expect(listener).toHaveBeenCalledOnce();
+    client.restart();
+    expect(client.getState().loadError).toBeNull();
+    workers[1].onerror({});
+    expect(client.getState().loadError).toMatch(/could not be loaded/);
+    vi.restoreAllMocks();
   });
 
   it("restart terminates the worker, rejects pendings and spawns a fresh worker", async () => {

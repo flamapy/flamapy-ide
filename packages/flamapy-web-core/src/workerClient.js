@@ -65,20 +65,35 @@ export function createWorkerClient(options) {
   const loadListeners = new Set();
   let worker = null;
   let nextId = 0;
-  let state = { isLoaded: false, pluginsConfig: null, pluginCatalog: null };
+  // `loadError` is why flamapy could not start, until a restart.
+  let state = { isLoaded: false, loadError: null, pluginsConfig: null, pluginCatalog: null };
   const interruptBuffer = createInterruptBuffer();
 
   function notify() {
     for (const listener of loadListeners) listener(state);
   }
 
+  function failLoad(exception) {
+    console.error("Flamapy worker failed to load:", exception);
+    state = { ...state, loadError: readablePythonError(exception) };
+    rejectAll(new Error(state.loadError));
+    notify();
+  }
+
   function attachHandler(target) {
+    // The worker's own script could not be loaded: it cannot send a message about it.
+    target.onerror = (event) => {
+      if (!state.isLoaded && !state.loadError) {
+        failLoad(event.message || "Its files could not be loaded.");
+      }
+    };
     target.onmessage = (event) => {
       const { status, exception, msgId, results, error } = event.data;
 
       if (status === "loaded") {
         state = {
           isLoaded: true,
+          loadError: null,
           pluginsConfig: event.data.pluginsConfig ?? null,
           pluginCatalog: event.data.pluginCatalog ?? null,
         };
@@ -87,8 +102,7 @@ export function createWorkerClient(options) {
       }
 
       if (status === "error") {
-        console.error("Flamapy worker failed to load:", exception);
-        rejectAll(new Error(exception));
+        failLoad(exception);
         return;
       }
 
@@ -131,7 +145,7 @@ export function createWorkerClient(options) {
   function restart(reason = RESTARTING) {
     worker?.terminate();
     if (interruptBuffer) interruptBuffer[0] = 0;
-    state = { ...state, isLoaded: false };
+    state = { ...state, isLoaded: false, loadError: null };
     rejectAll(restartError(reason));
     notify();
     spawn();

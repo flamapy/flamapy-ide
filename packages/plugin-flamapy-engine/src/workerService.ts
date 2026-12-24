@@ -100,12 +100,14 @@ export function createWorkerServices(
   const stateListeners = new Set<() => void>();
   const catalogListeners = new Set<() => void>();
   let lastLoaded = client.getState().isLoaded;
+  let lastError = client.getState().loadError;
   let lastCatalog = client.getState().pluginCatalog;
   let reapplied = false;
 
   const unsubscribe = client.onStateChange((state) => {
-    if (state.isLoaded !== lastLoaded) {
+    if (state.isLoaded !== lastLoaded || state.loadError !== lastError) {
       lastLoaded = state.isLoaded;
+      lastError = state.loadError;
       if (!state.isLoaded) {
         reapplied = false; // a restart resets the worker to the bundled defaults
       }
@@ -172,6 +174,9 @@ export function createWorkerServices(
   const worker: EngineWorkerService = {
     get isLoaded() {
       return client.getState().isLoaded;
+    },
+    get loadError() {
+      return client.getState().loadError;
     },
     onStateChange(listener): Disposable {
       stateListeners.add(listener);

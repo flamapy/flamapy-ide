@@ -12,7 +12,7 @@ const settings: PluginSettings = {
 };
 
 function fakeClient() {
-  let state: WorkerClientState = { isLoaded: false, pluginsConfig: null, pluginCatalog: null };
+  let state: WorkerClientState = { isLoaded: false, loadError: null, pluginsConfig: null, pluginCatalog: null };
   const listeners = new Set<(state: WorkerClientState) => void>();
   const installs: unknown[] = [];
   const restarts: number[] = [];
@@ -68,6 +68,16 @@ describe('worker services', () => {
     emit({ isLoaded: true });
     await Promise.resolve();
     expect(installs).toHaveLength(2);
+  });
+
+  it('tells when flamapy could not start', () => {
+    const { client, emit } = fakeClient();
+    const { worker } = createWorkerServices(settings, () => client);
+    const seen: (string | null)[] = [];
+    worker.onStateChange(() => void seen.push(worker.loadError));
+    emit({ loadError: 'ImportError' });
+    emit({ loadError: null }); // restart
+    expect(seen).toEqual(['ImportError', null]);
   });
 
   it('installPythonPlugin persists new descriptors once (deduplicated by signature)', async () => {

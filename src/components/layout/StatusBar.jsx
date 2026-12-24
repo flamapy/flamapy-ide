@@ -5,6 +5,7 @@
 // compute backend (click to switch / configure) and the active solver.
 function StatusBar({
   isLoaded,
+  loadError,
   isAwaiting,
   validation,
   problems,
@@ -20,7 +21,7 @@ function StatusBar({
   const problemCount = problems.length;
   const invalid = validation && !validation.valid;
 
-  const bar = invalid
+  const bar = invalid || loadError
     ? "bg-red-600 text-white"
     : "bg-accent text-white";
   const item =
@@ -34,10 +35,10 @@ function StatusBar({
         <span className="flex items-center gap-1.5 px-2 h-full">
           <span
             className={`inline-block w-1.5 h-1.5 rounded-full ${
-              !isLoaded || isAwaiting ? "bg-white/70 animate-pulse" : "bg-white"
+              isAwaiting ? "bg-white/70 animate-pulse" : "bg-white"
             }`}
           />
-          {!isLoaded ? "Loading Flamapy…" : isAwaiting ? "Working…" : "Ready"}
+          {loadError ? "Flamapy could not start" : !isLoaded ? "Loading Flamapy…" : isAwaiting ? "Working…" : "Ready"}
         </span>
         {validation && (
           <button className={item} onClick={onShowProblems} title="Show problems">

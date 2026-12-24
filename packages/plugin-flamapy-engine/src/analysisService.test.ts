@@ -13,6 +13,7 @@ function fakeWorker(overrides: Partial<EngineWorkerService> = {}): {
   const calls: Array<{ action: string; data: unknown }> = [];
   const worker: EngineWorkerService = {
     isLoaded: true,
+    loadError: null,
     onStateChange: () => ({ dispose() {} }),
     async call(action, data) {
       calls.push({ action, data });
