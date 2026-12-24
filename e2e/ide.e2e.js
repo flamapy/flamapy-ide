@@ -156,6 +156,40 @@ test("saves the model, the graph and a chart", async ({ page }) => {
   expect(chart.data.subarray(1, 4).toString()).toBe("PNG");
 });
 
+test("the graph shows the attributes the user chooses, and remembers them", async ({ page }) => {
+  await openValid(page, `features
+    Phone
+        optional
+            Screen {cost 12, maker 'Acme'}
+                optional
+                    HD
+            Integer Memory {cost 3}
+`);
+  const graph = page.locator("svg.rd3t-svg");
+  const openGraph = () => page.getByRole("button", { name: "Graph", exact: true }).click();
+  await openGraph();
+  await expect(graph).toContainText("Memory : Integer");
+  await expect(graph).not.toContainText("cost");
+
+  await page.getByRole("button", { name: "Display options" }).click();
+  await page.getByLabel("Attributes").check();
+  await expect(graph).toContainText("cost = 12");
+  await expect(graph).toContainText("maker = Acme");
+  await page.getByLabel("maker").uncheck();
+  await page.getByLabel("Feature types").uncheck();
+  await page.getByLabel("Direction").selectOption("Left to right");
+  await page.getByLabel("Levels open").selectOption("1");
+  await expect(graph).toContainText("+1");
+  await expect(graph).not.toContainText(/maker|Integer|HD/);
+  const svg = await saved(page, () => page.getByRole("button", { name: "Export as SVG" }).click());
+  expect(svg.data.toString()).toContain("cost = 3");
+
+  await page.getByRole("button", { name: "Source", exact: true }).click();
+  await openGraph();
+  await expect(graph).toContainText("cost = 12");
+  await expect(graph).not.toContainText(/maker|HD/);
+});
+
 test("a share link opens the same model", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openValid(page, PHONE);

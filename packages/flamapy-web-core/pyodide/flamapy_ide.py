@@ -602,6 +602,22 @@ def execute_import_transformation(file_extension: str, file_content: str):
     os.remove("import.uvl")
     return result
 
+def _attribute_text(value):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return '[' + ', '.join(_attribute_text(item) for item in value) + ']'
+    return '' if value is None else str(value)
+
+def _tree_attributes(node):
+    """The attributes as names and values. The reader gives `n {a 1}` as `n` and `n.a`:
+    only `n.a` says something."""
+    attributes = node.get_attributes()
+    return [{'name': attribute.name, 'value': _attribute_text(attribute.default_value)}
+            for attribute in attributes
+            if attribute.default_value is not None
+            or not any(other.name.startswith(attribute.name + '.') for other in attributes)]
+
 def feature_tree(node):
     res = dict()
     res['name'] = node.name
@@ -616,7 +632,7 @@ def feature_tree(node):
     res['attributes']['isNumerical'] = node.is_numerical()
     res['attributes']['isString'] = node.is_string()
     res['attributes']['featureType'] = node.feature_type.value
-    res['attributes']['attributes'] = [str(attribute) for attribute in node.get_attributes()]
+    res['attributes']['attributes'] = _tree_attributes(node)
 
     if node.get_children():
         res['attributes']['isAlternativeGroup'] = node.is_alternative_group()

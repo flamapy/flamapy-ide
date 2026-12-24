@@ -67,6 +67,7 @@ function makeGraphView(ctx: PluginContext, analysis: AnalysisService) {
         treeData={featureTree}
         constraints={constraints}
         saveFile={ctx.shell.files.save}
+        settings={ctx.settings}
       />
     );
   };
@@ -79,7 +80,7 @@ export const graphViewPlugin: FlamapyPlugin = {
     name: 'Feature Model Graph',
     version,
     description:
-      'Draws the feature tree and its cross-tree constraints as an interactive graph.',
+      'Draws the feature tree and its cross-tree constraints as an interactive graph, with the attributes and types you choose.',
     authors: [{ name: 'flamapy team', url: 'https://flamapy.github.io' }],
     repository: 'https://github.com/flamapy/flamapy-ide',
     homepage: 'https://flamapy.github.io',

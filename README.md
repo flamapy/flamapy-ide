@@ -115,7 +115,7 @@ Use the **View** section in the toolbar to switch between:
 | View | Description |
 |------|-------------|
 | **Source** | UVL text editor |
-| **Graph** | Graphical tree of features and constraints |
+| **Graph** | Graphical tree of features and constraints. **Display options** chooses the attributes and types to show, the direction, and how many levels are open; the IDE remembers them |
 | **Metrics > Config. Distribution** | Line chart showing how configurations distribute over feature counts, with descriptive statistics |
 | **Metrics > Feature Prob.** | Bar chart of feature inclusion probabilities (dead, optional, and core features highlighted) |
 | **Metrics > Feature Flow Map** | Tree map of a chosen numerical attribute's value across the feature hierarchy |

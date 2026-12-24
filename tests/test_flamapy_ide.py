@@ -181,6 +181,20 @@ def test_feature_tree():
     assert result['attributes']['isOptional'] == root.is_optional(), "isOptional attribute does not match"
     assert result['attributes']['isAbstract'] == root.is_abstract, "isAbstract attribute does not match"
 
+def test_feature_tree_has_the_attributes(tmp_path):
+    model = tmp_path / 'model.uvl'
+    model.write_text("features\n"
+                     "    A {cost 12, note 'two words', ok true, v [1, 'x'], n {a 1, c {d 2.5}}, flag}\n"
+                     "        optional\n"
+                     "            B\n")
+    assert json.loads(process_uvl_file(str(model)))['valid']
+    tree = feature_tree(flamapy_ide.fm.fm_model.root)
+    assert [(a['name'], a['value']) for a in tree['attributes']['attributes']] == [
+        ('cost', '12'), ('note', 'two words'), ('ok', 'true'), ('v', '[1, x]'),
+        ('n.a', '1'), ('n.c.d', '2.5'), ('flag', 'true')]
+    assert tree['children'][0]['attributes']['attributes'] == []
+
+
 # The catalog describes every input of an operation for the IDE's input form
 # (InputSpec kinds), with the descriptor's doc as the operation's tooltip.
 def test_plugin_catalog_input_specs():
