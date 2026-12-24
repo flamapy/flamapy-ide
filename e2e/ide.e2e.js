@@ -93,7 +93,8 @@ test("shows the errors of a model, and why an import fails", async ({ page }) =>
   await open(page, "model.uvl", "features\n    A\n        optionall\n            B\n");
   await expect(footer(page)).toContainText(/✗ \d+ problem/, { timeout: 60_000 });
   await page.getByTitle("Show problems").click();
-  await expect(output(page)).toContainText("Line 3:8");
+  await expect(output(page)).toContainText("mismatched input 'optionall'");
+  await expect(output(page)).toContainText("[Ln 3, Col 9]");
 
   await open(page, "my.model.JSON", '{"a": 1}');
   await expect(output(page)).toContainText("The file has no 'features'", { timeout: 60_000 });
@@ -112,6 +113,19 @@ test("underlines the problems in the editor until they are solved", async ({ pag
   await page.keyboard.type("2");
   await expect(footer(page)).toContainText("✓ Valid model");
   await expect(underlined).toHaveCount(0);
+});
+
+test("a click on a problem goes to its line, also from another tab", async ({ page }) => {
+  const many = Array.from({ length: 200 }, (_, i) => `            F${i}`).join("\n");
+  await open(page, "model.uvl", `features\n    A\n        optional\n${many}\nconstraints\n    F1 => Zed\n`);
+  await expect(footer(page)).toContainText("✗ 1 problem", { timeout: 60_000 });
+  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await page.getByTitle("Show problems").click();
+  await output(page).getByText("'Zed', which is not declared").click();
+  await expect(page.locator(".view-line", { hasText: "F1 => Zed" })).toBeVisible();
+  // The name is selected: typing replaces it.
+  await page.keyboard.type("F2");
+  await expect(footer(page)).toContainText("✓ Valid model");
 });
 
 test("Stop ends a long operation and keeps the model", async ({ page }) => {

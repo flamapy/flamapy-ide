@@ -14,3 +14,14 @@ export function markerRange({ line = 1, column }, model) {
     endColumn: Math.max(to, Math.min(from, to) + 1) + 1,
   };
 }
+
+/** Selects what a marker underlines, scrolls to it and leaves the keyboard in the editor. */
+export function revealMarker(editor, marker) {
+  const model = editor?.getModel();
+  if (!model) return;
+  const range = markerRange(marker, model);
+  editor.layout(); // it may have been hidden
+  editor.setSelection(range);
+  editor.revealRangeInCenterIfOutsideViewport(range);
+  editor.focus();
+}

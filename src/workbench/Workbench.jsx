@@ -7,7 +7,7 @@ import ActivityBar from "../components/layout/ActivityBar";
 import EditorTabs from "../components/layout/EditorTabs";
 import BottomPanel from "../components/layout/BottomPanel";
 import StatusBar from "../components/layout/StatusBar";
-import { UVLEditor } from "@flamapy/web-ui";
+import { UVLEditor, revealMarker } from "@flamapy/web-ui";
 import {
   WASM,
   REST,
@@ -529,6 +529,12 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     [workbench]
   );
 
+  // A click in the Problems tab. The frame lets the editor show again after another view.
+  const openProblem = useCallback((problem) => {
+    setCurrentView("source");
+    requestAnimationFrame(() => revealMarker(editorRef.current, problem));
+  }, []);
+
   // Status-bar backend control toggles between in-browser WASM and the remote API
   // (switching to REST opens the engine's settings modal via its command).
   const toggleComputeBackend = useCallback(() => {
@@ -619,7 +625,8 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
             panelTab={panelTab}
             setPanelTab={setPanelTab}
             output={output}
-            validation={validation}
+            problems={problems}
+            onOpenProblem={openProblem}
             isAwaiting={isRunning || isBusy || !isImported || !isLoaded}
             handleResize={handleResize}
             handleStop={interruptExecution}
@@ -633,6 +640,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
         isLoaded={isLoaded}
         isAwaiting={isRunning || isBusy || !isImported || !isLoaded}
         validation={validation}
+        problems={problems}
         onShowProblems={() => setPanelTab("problems")}
         computeBackend={computeBackend}
         WASM={WASM}

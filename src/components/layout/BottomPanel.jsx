@@ -38,24 +38,19 @@ function CopyButton({ text }) {
 
 // VSCode-style bottom panel with OUTPUT / PROBLEMS tabs. Replaces the standalone
 // ExecutionOutput: OUTPUT renders the latest operation result (with the Stop button
-// while awaiting); PROBLEMS lists the model's validation errors and warnings.
+// while awaiting); PROBLEMS lists what the editor underlines: a click goes there.
 function BottomPanel({
   panelTab,
   setPanelTab,
   output,
-  validation,
+  problems,
+  onOpenProblem,
   isAwaiting,
   handleResize,
   handleStop,
   height = 170,
 }) {
-  const errors = validation?.errors ?? [];
-  const warnings = validation?.warnings
-    ? Array.isArray(validation.warnings)
-      ? validation.warnings
-      : [validation.warnings]
-    : [];
-  const problemCount = errors.length + warnings.length;
+  const problemCount = problems.length;
 
   const Tab = ({ id, label, badge }) => {
     const active = panelTab === id;
@@ -135,20 +130,26 @@ function BottomPanel({
             {problemCount === 0 ? (
               <div className="text-gray-400 italic">No problems detected.</div>
             ) : (
-              <>
-                {errors.map((e, i) => (
-                  <div key={`e${i}`} className="flex items-start gap-2 text-red-600 dark:text-red-400">
-                    <span aria-hidden="true">✗</span>
-                    <span className="font-mono">{e}</span>
-                  </div>
-                ))}
-                {warnings.map((w, i) => (
-                  <div key={`w${i}`} className="flex items-start gap-2 text-amber-600 dark:text-amber-400">
-                    <span aria-hidden="true">⚠</span>
-                    <span className="font-mono">{w}</span>
-                  </div>
-                ))}
-              </>
+              problems.map((problem, i) => (
+                <button
+                  key={i}
+                  onClick={() => onOpenProblem(problem)}
+                  title="Go to the problem in the editor"
+                  className={`flex w-full items-start gap-2 rounded px-1 text-left hover:bg-black/[.06] dark:hover:bg-white/10 ${
+                    problem.severity === "error"
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-amber-600 dark:text-amber-400"
+                  }`}
+                >
+                  <span aria-hidden="true">{problem.severity === "error" ? "✗" : "⚠"}</span>
+                  <span className="font-mono">{problem.message}</span>
+                  {problem.line && (
+                    <span className="shrink-0 text-gray-500 dark:text-gray-400">
+                      {`[Ln ${problem.line}${problem.column ? `, Col ${problem.column}` : ""}]`}
+                    </span>
+                  )}
+                </button>
+              ))
             )}
           </div>
         )}

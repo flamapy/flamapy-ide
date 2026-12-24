@@ -7,6 +7,7 @@ function StatusBar({
   isLoaded,
   isAwaiting,
   validation,
+  problems,
   onShowProblems,
   computeBackend,
   WASM,
@@ -16,13 +17,7 @@ function StatusBar({
   extraLeft,
   extraRight,
 }) {
-  const errors = validation?.errors ?? [];
-  const warnings = validation?.warnings
-    ? Array.isArray(validation.warnings)
-      ? validation.warnings
-      : [validation.warnings]
-    : [];
-  const problemCount = errors.length + warnings.length;
+  const problemCount = problems.length;
   const invalid = validation && !validation.valid;
 
   const bar = invalid
