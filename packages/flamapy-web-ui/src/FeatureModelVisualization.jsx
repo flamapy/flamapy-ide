@@ -47,7 +47,7 @@ const calculateTextWidth = (text, fontSize) => {
 // to right it is aligned anyway, and the links look better at the middle of the box.
 const boxTop = (height, horizontal) => (horizontal ? -height / 2 : -HEADER_HEIGHT / 2);
 
-const RenderRectSvgNode = ({ nodeDatum, toggleNode, options }) => {
+const RenderRectSvgNode = ({ nodeDatum, toggleNode, options, color }) => {
   const horizontal = options.orientation === "horizontal";
   const rectWidth = boxWidth(options);
   const rectHeight = boxHeight(nodeDatum, options);
@@ -100,8 +100,8 @@ const RenderRectSvgNode = ({ nodeDatum, toggleNode, options }) => {
         x={-rectWidth / 2}
         y={top}
         fill={isAbstract ? "lightgray" : "lightblue"}
-        stroke="blue"
-        strokeWidth="1"
+        stroke={color ?? "blue"}
+        strokeWidth={color ? 5 : 1}
         rx="10"
         onClick={toggleNode}
       />
@@ -250,9 +250,10 @@ const OptionsPanel = ({ options, change, names }) => (
 
 /**
  * Component that renders the tree and centers it. `settings` (optional, `ctx.settings` of a
- * plugin) remembers the display options.
+ * plugin) remembers the display options. `highlights` (optional): a Map with the colour of the
+ * features to point out, by name.
  */
-export default function FeatureModelVisualization({ treeData, constraints, saveFile, settings }) {
+export default function FeatureModelVisualization({ treeData, constraints, saveFile, settings, highlights }) {
   const [options, setOptions] = useState(() => ({ ...DEFAULT_OPTIONS, ...settings?.get("options", {}) }));
   const [showOptions, setShowOptions] = useState(false);
   const change = (changes) => {
@@ -356,6 +357,7 @@ export default function FeatureModelVisualization({ treeData, constraints, saveF
               nodeDatum={rd3tProps.nodeDatum}
               toggleNode={rd3tProps.toggleNode}
               options={options}
+              color={highlights?.get(rd3tProps.nodeDatum.name)}
             />
           )}
           orientation={options.orientation}
