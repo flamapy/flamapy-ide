@@ -22,7 +22,9 @@ class Flamapy {
     importScripts(new URL("pyodide.js", this.assets.pyodide).href);
     const [pythonFile, configResponse] = await Promise.all([
       fetch(this.assets.bridge),
-      fetch(new URL("plugins.conf.json", this.assets.wheels)),
+      // Always ask the server: with the list of an earlier version, which browsers may keep,
+      // the old wheels boot under the new bridge.
+      fetch(new URL("plugins.conf.json", this.assets.wheels), { cache: "no-cache" }),
     ]);
     this.pluginsConfig = await configResponse.json();
 
