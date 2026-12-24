@@ -7,6 +7,7 @@ import type {
   DocumentStore,
   FileHandlerDescriptor,
   Marker,
+  OperationRun,
   MenuItemDescriptor,
   OperationContribution,
   SaveFile,
@@ -66,6 +67,8 @@ export interface Workbench {
     ids(): string[];
   };
   notifyActiveViewChanged(id: string | null): void;
+  /** The shell calls it after showing the result of an operation. */
+  notifyOperationRun(run: OperationRun): void;
 }
 
 /**
@@ -98,6 +101,7 @@ export function createWorkbench(
   const commandHandlers = new Map<string, (args?: unknown) => unknown>();
 
   const activeViewListeners = new Set<(id: string | null) => void>();
+  const runListeners = new Set<(run: OperationRun) => void>();
 
   const markersBySource = new Map<string, readonly Marker[]>();
   const problemListeners = new Set<() => void>();
@@ -152,6 +156,10 @@ export function createWorkbench(
     },
     operations: {
       register: (operation) => operations.register(operation),
+      onDidRun(listener): Disposable {
+        runListeners.add(listener);
+        return { dispose: () => void runListeners.delete(listener) };
+      },
     },
     statusBar: {
       registerItem: (item) => statusBarItems.register(item),
@@ -216,7 +224,10 @@ export function createWorkbench(
       ...shell,
       toolbar: { registerMenu: (menu) => toolbarMenus.register({ ...menu, pluginId }) },
       menus: { registerItem: (item) => menuItems.register({ ...item, pluginId }) },
-      operations: { register: (operation) => operations.register({ ...operation, pluginId }) },
+      operations: {
+        ...shell.operations,
+        register: (operation) => operations.register({ ...operation, pluginId }),
+      },
     }),
     services,
     options.host,
@@ -254,6 +265,16 @@ export function createWorkbench(
     notifyActiveViewChanged(id) {
       for (const listener of [...activeViewListeners]) {
         listener(id);
+      }
+    },
+    notifyOperationRun(run) {
+      for (const listener of [...runListeners]) {
+        try {
+          listener(run);
+        } catch (error) {
+          // The operation went well: a plugin that fails with its result must not hide it.
+          console.error('A plugin failed with the result of an operation', error);
+        }
       }
     },
   };

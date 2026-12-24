@@ -223,6 +223,9 @@ export function createTestWorkbench(options: TestWorkbenchOptions = {}): TestWor
           signal: options.signal ?? new AbortController().signal,
           progress: (update) => void progress.push(update),
         });
+        if (result) {
+          workbench.notifyOperationRun({ id, label: operation.label, args, result });
+        }
       });
       return result;
     },

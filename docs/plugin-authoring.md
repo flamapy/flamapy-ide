@@ -42,7 +42,7 @@ installed, following the runtime catalog.
 
 ### Versioning
 
-`PLUGIN_API_VERSION` (currently `1.1.0`) follows semver. A minor release only adds API;
+`PLUGIN_API_VERSION` (currently `1.2.0`) follows semver. A minor release only adds API;
 a major release may break plugins and is announced first.
 
 Declare the range you build against in `manifest.engines.pluginApi`, e.g. `"^1.0.0"`.
@@ -224,6 +224,12 @@ ctx.subscriptions.push(
   `requiresValidModel: false`.
 - **Calling flamapy:** `Analysis.runOperationData(action)` runs a catalog operation and
   returns `{ display, data }`, where `data` is the raw result as plain JSON.
+
+**Following the results.** `ctx.shell.operations.onDidRun(({ id, label, args, result }) => …)`
+fires when any operation of the menus gives a result (since API 1.2): `id` is the facade
+method of flamapy's own operations, such as `dead_features`. A view of the model can mark the
+features in it. The result is about the document as it was, so drop it in
+`documents.onDidChange`.
 
 A **flamapy plugin** (Python) needs none of this: its operations come from its
 `OperationDescriptor`s, and every `Input` becomes a field of the same form.

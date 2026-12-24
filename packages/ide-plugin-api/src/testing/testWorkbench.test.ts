@@ -2,7 +2,7 @@
 import { createElement, useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { serviceId, type FlamapyPlugin } from '../types';
+import { serviceId, type FlamapyPlugin, type OperationRun } from '../types';
 import { createTestWorkbench, stubPlugin } from './testWorkbench';
 
 const Greeting = serviceId<{ text: string }>('test.greeting');
@@ -124,11 +124,14 @@ describe('createTestWorkbench', () => {
     await wb.activate(operations);
     expect(wb.workbench.stores.operations.get('test.ops.count')?.pluginId).toBe('test.ops');
 
+    const runs: OperationRun[] = [];
+    wb.shell.operations.onDidRun((run) => void runs.push(run));
     await expect(wb.runOperation('test.ops.count', { times: 2 })).resolves.toEqual({
       kind: 'json',
       value: { times: 2 },
     });
     expect(wb.progress).toEqual([{ message: 'counting', fraction: 0.5 }]);
+    expect(runs.map((run) => [run.id, run.args])).toEqual([['test.ops.count', { times: 2 }]]);
     await expect(wb.runOperation('test.ops.count', {})).rejects.toThrow(/missing required times/);
     await expect(wb.runOperation('test.ops.count', { times: 1, typo: 1 })).rejects.toThrow(
       /no input named typo/,

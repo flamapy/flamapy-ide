@@ -304,6 +304,19 @@ export interface OperationContribution {
   ): OperationResult | void | Promise<OperationResult | void>;
 }
 
+/** An operation that the shell ran to the end, for `operations.onDidRun`. */
+export interface OperationRun {
+  /**
+   * The operation's id: the facade method for flamapy's own operations (e.g.
+   * `false_optional_features`), or the id of a plugin's `OperationContribution`.
+   */
+  id: string;
+  label: string;
+  args: Record<string, unknown>;
+  /** What the shell shows. */
+  result: OperationResult;
+}
+
 /** A contribution as the shell stores it: stamped with the contributing plugin's id. */
 export type Contributed<T> = T & { pluginId?: string };
 
@@ -363,6 +376,12 @@ export interface ShellApi {
   operations: {
     /** Add an operation the shell runs (inputs form, progress, Stop, result) to a menu. */
     register(operation: OperationContribution): Disposable;
+    /**
+     * Fires when an operation of a menu gives a result, whoever contributed it; not when it
+     * fails, is stopped, or the document changed meanwhile. Once the document changes the
+     * result is old: drop what you show of it in `documents.onDidChange`. Since API 1.2.
+     */
+    onDidRun(listener: (run: OperationRun) => void): Disposable;
   };
   statusBar: {
     registerItem(item: StatusBarItemDescriptor): Disposable;

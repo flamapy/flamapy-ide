@@ -406,6 +406,11 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     setOutput({ label, result: "", view: <OperationResultView result={result} />, copyText: resultText(result) });
   }
 
+  // Tells the plugins, unless the model of the result is not the one in the editor any more.
+  function notifyRun(version, run) {
+    if (workbench.documents.version === version) workbench.notifyOperationRun(run);
+  }
+
   async function runContributedOperation(operation) {
     if (!isLoaded || isRunning) return;
     if (operation.requiresValidModel !== false) {
@@ -424,6 +429,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     pluginRunRef.current = controller;
     setIsRunning(true);
     setOutput({ label: operation.label, result: "Running…" });
+    const { version } = workbench.documents;
     const progress = ({ message, fraction }) => {
       if (controller.signal.aborted) return;
       const percent = fraction === undefined ? "" : ` (${Math.round(fraction * 100)}%)`;
@@ -435,6 +441,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
         setOutput({ label: operation.label, result: "Operation stopped." });
       } else if (result) {
         showResult(operation.label, result);
+        notifyRun(version, { id: operation.id, label: operation.label, args, result });
       } else {
         setOutput({ label: operation.label, result: "Done." });
       }
@@ -470,11 +477,13 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
 
   async function runOperation(action) {
     const { analysis } = engine.services;
+    const { version } = workbench.documents;
     setIsRunning(true);
     setOutput({ label: action.label, result: "Executing operation" });
     try {
       const result = await analysis.runOperation(action);
       showResult(action.label, result);
+      notifyRun(version, { id: action.method, label: action.label, args: action.args ?? {}, result });
     } catch (error) {
       setOutput({ label: action.label, result: analysis.describeError(error) });
     }

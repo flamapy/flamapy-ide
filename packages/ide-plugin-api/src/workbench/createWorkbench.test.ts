@@ -81,6 +81,28 @@ describe('workbench shell', () => {
     expect(shown).toEqual(['outline']);
   });
 
+  it('tells the plugins what an operation gave, also when one of them fails', async () => {
+    const workbench = createWorkbench();
+    const seen: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await workbench.host.activateOne({
+      manifest: { id: 'acme.tool', name: 'Tool', version: '1.0.0' },
+      activate: (ctx) =>
+        void ctx.subscriptions.push(
+          ctx.shell.operations.onDidRun(() => {
+            throw new Error('broken');
+          }),
+          ctx.shell.operations.onDidRun((run) => void seen.push(run.id)),
+        ),
+    });
+    const run = { id: 'dead_features', label: 'Dead', args: {}, result: { kind: 'text', value: '' } } as const;
+    workbench.notifyOperationRun(run);
+    await workbench.host.deactivateAll();
+    workbench.notifyOperationRun(run);
+    expect(seen).toEqual(['dead_features']);
+    vi.restoreAllMocks();
+  });
+
   it('files.save hands the file to the host, and fails where there is none', async () => {
     const saved: string[] = [];
     const workbench = createWorkbench('', { saveFile: (name) => void saved.push(name) });
