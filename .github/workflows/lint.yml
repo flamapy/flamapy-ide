@@ -54,6 +54,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # The engine loads them, and they are not in git. GITHUB_TOKEN lifts the API rate limit.
+      - name: Build flamapy wheels
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: make build-wheels
+
       - name: Build
         run: npm run build
 
