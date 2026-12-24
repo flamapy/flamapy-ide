@@ -44,25 +44,18 @@ function restartError(reason) {
 
 /**
  * @param {{
- *   workerUrl?: string,
- *   createWorker?: (url: string) => Worker,
+ *   createWorker: () => Worker,
+ *   assets: () => { loader: string, bridge: string, pyodide: string, wheels: string },
  *   pluginChoices?: () => Record<string, boolean>,
- * }} [options]
- *   `createWorker` overrides construction (tests); `workerUrl` defaults to
- *   `${import.meta.env.BASE_URL}webworker.js`. `pluginChoices` is read on every
- *   (re)start: the user's flamapy plugin decisions ({ key: installed }), passed to the
- *   worker so it boots exactly those plugins (see flamapy.js bootPlugins).
+ * }} options
+ *   `createWorker` starts ../pyodide/webworker.js, a classic worker. `assets` are the
+ *   absolute addresses it loads the rest from: ../pyodide/flamapy.js (`loader`),
+ *   ../pyodide/flamapy_ide.py (`bridge`), and the folders of the Pyodide distribution and
+ *   of the wheels with their plugins.conf.json (both ending in "/"). `pluginChoices` is
+ *   read on every (re)start: the user's flamapy plugin decisions ({ key: installed }), so
+ *   the worker boots exactly those plugins (see flamapy.js bootPlugins).
  */
-export function createWorkerClient(options = {}) {
-  const makeWorker = options.createWorker ?? ((url) => new Worker(url));
-
-  function workerUrl() {
-    const base = options.workerUrl ?? `${import.meta.env.BASE_URL}webworker.js`;
-    const choices = options.pluginChoices?.() ?? {};
-    if (Object.keys(choices).length === 0) return base;
-    const separator = base.includes("?") ? "&" : "?";
-    return `${base}${separator}plugins=${encodeURIComponent(JSON.stringify(choices))}`;
-  }
+export function createWorkerClient(options) {
 
   // Calls run one at a time: the first of the queue is the one in the worker. The others
   // wait here and not in the worker, where they could not be taken back.
@@ -174,8 +167,13 @@ export function createWorkerClient(options = {}) {
   }
 
   function spawn() {
-    worker = makeWorker(workerUrl());
+    worker = options.createWorker();
     attachHandler(worker);
+    worker.postMessage({
+      command: "boot",
+      assets: options.assets(),
+      pluginChoices: options.pluginChoices?.() ?? {},
+    });
     if (interruptBuffer) {
       worker.postMessage({ command: "setInterruptBuffer", buffer: interruptBuffer });
     }

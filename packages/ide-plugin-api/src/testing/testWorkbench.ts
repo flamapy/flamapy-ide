@@ -36,6 +36,8 @@ export interface TestWorkbench {
   history: DocumentChange[];
   /** Everything passed to `shell.output.show`, oldest first. */
   outputs: { label: string; result: unknown }[];
+  /** Every file saved with `shell.files.save`, oldest first. */
+  savedFiles: { name: string; data: Blob }[];
   /** Every progress update reported by operations run with `runOperation`, oldest first. */
   progress: { message?: string; fraction?: number }[];
   /** Every modal opened with `shell.modals.open`, oldest first. */
@@ -95,7 +97,10 @@ function describeRecord(record: PluginRecord): string {
  */
 export function createTestWorkbench(options: TestWorkbenchOptions = {}): TestWorkbench {
   installDomPolyfills();
-  const workbench = createWorkbench(options.document ?? '');
+  const savedFiles: { name: string; data: Blob }[] = [];
+  const workbench = createWorkbench(options.document ?? '', {
+    saveFile: (name, data) => void savedFiles.push({ name, data }),
+  });
   const history: DocumentChange[] = [];
   const outputs: { label: string; result: unknown }[] = [];
   const modals: ((close: () => void) => ReactNode)[] = [];
@@ -151,6 +156,7 @@ export function createTestWorkbench(options: TestWorkbenchOptions = {}): TestWor
     document: workbench.documents,
     history,
     outputs,
+    savedFiles,
     modals,
     progress,
     activeView: () => active,

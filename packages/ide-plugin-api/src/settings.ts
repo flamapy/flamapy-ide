@@ -1,36 +1,26 @@
-import type { PluginSettings } from './types';
+import type { HostStorage, PluginSettings } from './types';
+
+/** Lasts as long as the page: for tests and hosts without a storage. */
+export function createMemoryStorage(): HostStorage {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => void values.set(key, value),
+  };
+}
 
 /**
- * localStorage-backed settings, one namespace per plugin id
+ * Settings kept in the host's storage, one namespace per plugin id
  * (key layout: `flamapy-ide.<pluginId>.<key>`, JSON-encoded values).
- * Falls back to in-memory storage when localStorage is unavailable (tests, SSR).
  */
-export function createPluginSettings(namespace: string): PluginSettings {
-  const memory = new Map<string, string>();
-
-  function storageKey(key: string): string {
-    return `flamapy-ide.${namespace}.${key}`;
-  }
-
-  function read(key: string): string | null {
-    try {
-      return globalThis.localStorage?.getItem(storageKey(key)) ?? memory.get(storageKey(key)) ?? null;
-    } catch {
-      return memory.get(storageKey(key)) ?? null;
-    }
-  }
-
-  function write(key: string, value: string): void {
-    try {
-      globalThis.localStorage?.setItem(storageKey(key), value);
-    } catch {
-      memory.set(storageKey(key), value);
-    }
-  }
-
+export function createPluginSettings(
+  namespace: string,
+  storage: HostStorage = createMemoryStorage(),
+): PluginSettings {
+  const storageKey = (key: string): string => `flamapy-ide.${namespace}.${key}`;
   return {
     get<T>(key: string, fallback: T): T {
-      const raw = read(key);
+      const raw = storage.getItem(storageKey(key));
       if (raw === null) {
         return fallback;
       }
@@ -41,7 +31,7 @@ export function createPluginSettings(namespace: string): PluginSettings {
       }
     },
     set<T>(key: string, value: T): void {
-      write(key, JSON.stringify(value));
+      storage.setItem(storageKey(key), JSON.stringify(value));
     },
   };
 }

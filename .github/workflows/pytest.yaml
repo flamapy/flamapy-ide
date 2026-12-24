@@ -45,4 +45,4 @@ jobs:
 
       - name: Run tests
         run: |
-          pytest --cov=public tests/
+          pytest --cov=flamapy_ide tests/

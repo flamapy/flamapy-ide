@@ -1,19 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-// localStorage-backed persistence helpers run in node during tests.
-const storage = new Map<string, string>();
-beforeEach(() => {
-  storage.clear();
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => void storage.set(key, value),
-    removeItem: (key: string) => void storage.delete(key),
-  });
-});
-
-import { createDocumentStore } from '@flamapy/ide-plugin-api';
+import { createDocumentStore, createPluginSettings } from '@flamapy/ide-plugin-api';
 import { createAnalysisService } from './analysisService';
 import type { EngineWorkerService } from './services';
+
+const settings = createPluginSettings('flamapy.engine'); // in memory
 
 function fakeWorker(overrides: Partial<EngineWorkerService> = {}): {
   worker: EngineWorkerService;
@@ -53,7 +44,7 @@ describe('analysis service validation staleness', () => {
   it('ensureValidated reuses the result while the document version is unchanged', async () => {
     const documents = createDocumentStore('features\n\tA');
     const { worker, calls } = fakeWorker();
-    const analysis = createAnalysisService({ worker, documents });
+    const analysis = createAnalysisService({ worker, settings, documents });
 
     await analysis.ensureValidated();
     await analysis.ensureValidated();
@@ -67,7 +58,7 @@ describe('analysis service validation staleness', () => {
   it('coalesces concurrent ensureValidated callers into one run', async () => {
     const documents = createDocumentStore('x');
     const { worker, calls } = fakeWorker();
-    const analysis = createAnalysisService({ worker, documents });
+    const analysis = createAnalysisService({ worker, settings, documents });
     await Promise.all([analysis.ensureValidated(), analysis.ensureValidated()]);
     expect(calls.filter((entry) => entry.action === 'validateModel')).toHaveLength(1);
   });
@@ -80,7 +71,7 @@ describe('analysis service validation staleness', () => {
       },
     });
     const onError = vi.fn();
-    const analysis = createAnalysisService({ worker, documents, onError });
+    const analysis = createAnalysisService({ worker, settings, documents, onError });
     expect(await analysis.validateNow()).toBeNull();
     expect(onError).toHaveBeenCalledWith('Validation error', expect.stringContaining('worker died'));
   });
@@ -90,7 +81,7 @@ describe('analysis service dispatch', () => {
   it('forwards the selected solver only to backend-aware operations', async () => {
     const documents = createDocumentStore('x');
     const { worker, calls } = fakeWorker();
-    const analysis = createAnalysisService({ worker, documents });
+    const analysis = createAnalysisService({ worker, settings, documents });
     analysis.setSelectedSolver('bdd');
 
     await analysis.runOperation({ label: 'A', method: 'satisfiable', backendAware: true });
@@ -105,7 +96,7 @@ describe('analysis service dispatch', () => {
 
   it('leaves the choice to flamapy with Auto, the default', async () => {
     const { worker, calls } = fakeWorker();
-    const analysis = createAnalysisService({ worker, documents: createDocumentStore('x') });
+    const analysis = createAnalysisService({ worker, settings, documents: createDocumentStore('x') });
     expect(analysis.selectedSolver).toBe('auto');
     await analysis.runOperation({ label: 'A', method: 'satisfiable', backendAware: true });
     expect((calls[0]!.data as { args: unknown }).args).toEqual({});
@@ -121,7 +112,7 @@ describe('analysis service dispatch', () => {
       },
     });
     Object.defineProperty(worker, 'isLoaded', { get: () => state.isLoaded });
-    const analysis = createAnalysisService({ worker, documents: createDocumentStore('x') });
+    const analysis = createAnalysisService({ worker, settings, documents: createDocumentStore('x') });
     const restart = () => {
       for (const isLoaded of [false, true]) {
         state.isLoaded = isLoaded;
@@ -139,7 +130,7 @@ describe('analysis service dispatch', () => {
 
   it('describeError shows why the engine restarted as it is', () => {
     const { worker } = fakeWorker();
-    const analysis = createAnalysisService({ worker, documents: createDocumentStore('x') });
+    const analysis = createAnalysisService({ worker, settings, documents: createDocumentStore('x') });
     const error = Object.assign(new Error('The browser ran out of memory.'), { name: 'EngineRestartError' });
     expect(analysis.describeError(error)).toBe('The browser ran out of memory.');
   });
@@ -147,7 +138,7 @@ describe('analysis service dispatch', () => {
   it('describeError maps KeyboardInterrupt to a friendly message', () => {
     const documents = createDocumentStore('x');
     const { worker } = fakeWorker();
-    const analysis = createAnalysisService({ worker, documents });
+    const analysis = createAnalysisService({ worker, settings, documents });
     expect(analysis.describeError(new Error('KeyboardInterrupt'))).toBe('Operation interrupted.');
   });
 });

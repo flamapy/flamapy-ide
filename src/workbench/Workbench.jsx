@@ -1,7 +1,6 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import "react-resizable/css/styles.css";
-import { saveAs } from "file-saver";
 import TitleBar from "../components/layout/TitleBar";
 import ActionToolbar from "../components/layout/ActionToolbar";
 import ActivityBar from "../components/layout/ActivityBar";
@@ -27,6 +26,7 @@ import { useContributionStore } from "./useContributionStore";
 import { useEngine } from "./useEngine";
 import { useShareLinks } from "./useShareLinks";
 import { loadRememberedRemotePlugins, pluginEnablement } from "./remotePlugins";
+import { saveFile, storage } from "./webHost";
 import { createPluginsView, PLUGINS_VIEW_ID } from "./PluginsView";
 import { withContributedItems } from "./menuContributions";
 import {
@@ -66,7 +66,7 @@ const EXPORT_OPERATIONS = [
 function Workbench({ selectedFile, darkMode, toggleDark }) {
   const workbenchRef = useRef(null);
   if (!workbenchRef.current) {
-    const created = createWorkbench("", { host: { enablement: pluginEnablement } });
+    const created = createWorkbench("", { host: { enablement: pluginEnablement, storage }, saveFile });
     // The shell's own Plugins view: a tab only while open (activity bar puzzle icon).
     created.stores.views.register({
       id: PLUGINS_VIEW_ID,
@@ -496,7 +496,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     if (!isLoaded) return;
     try {
       const result = await engine.services.analysis.exportModel(action.value);
-      saveAs(new File([result], `model.${action.value}`, { type: "text/plain;charset=utf-8" }));
+      saveFile(`model.${action.value}`, new Blob([result], { type: "text/plain;charset=utf-8" }));
     } catch (error) {
       setOutput({ label: "Export failed", result: error.message });
     }

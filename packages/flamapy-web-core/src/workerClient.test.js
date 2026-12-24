@@ -2,15 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createWorkerClient } from "./workerClient";
 
+const ASSETS = { loader: "l", bridge: "b", pyodide: "p/", wheels: "w/" };
+
 // A controllable stand-in for the Pyodide Worker.
 class FakeWorker {
   constructor() {
-    this.posted = [];
+    this.booted = null;
+    this.posted = []; // after the boot message
     this.terminated = false;
     this.onmessage = null;
   }
   postMessage(message) {
-    this.posted.push(message);
+    if (message.command === "boot") this.booted = message;
+    else this.posted.push(message);
   }
   terminate() {
     this.terminated = true;
@@ -23,6 +27,7 @@ class FakeWorker {
 function makeClient() {
   const workers = [];
   const client = createWorkerClient({
+    assets: () => ASSETS,
     createWorker: () => {
       const worker = new FakeWorker();
       workers.push(worker);
@@ -175,23 +180,23 @@ describe("createWorkerClient", () => {
     });
   });
 
-  it("passes the user's flamapy plugin choices to the worker, re-read on restart", () => {
-    const urls = [];
+  it("boots the worker with the host's addresses and the user's plugin choices, re-read on restart", () => {
+    const workers = [];
     let choices = {};
     const client = createWorkerClient({
-      workerUrl: "/webworker.js",
+      assets: () => ASSETS,
       pluginChoices: () => choices,
-      createWorker: (url) => {
-        urls.push(url);
-        return new FakeWorker();
+      createWorker: () => {
+        workers.push(new FakeWorker());
+        return workers.at(-1);
       },
     });
     client.start();
     choices = { z3: false, sdd: true };
     client.restart();
-    expect(urls).toEqual([
-      "/webworker.js",
-      `/webworker.js?plugins=${encodeURIComponent('{"z3":false,"sdd":true}')}`,
+    expect(workers.map((worker) => worker.booted)).toEqual([
+      { command: "boot", assets: ASSETS, pluginChoices: {} },
+      { command: "boot", assets: ASSETS, pluginChoices: { z3: false, sdd: true } },
     ]);
   });
 });

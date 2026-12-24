@@ -134,7 +134,7 @@ const RenderRectSvgNode = ({ nodeDatum, toggleNode }) => {
 };
 
 // Component that renders the tree and centers it
-export default function FeatureModelVisualization({ treeData, constraints }) {
+export default function FeatureModelVisualization({ treeData, constraints, saveFile }) {
   const [translate, setTranslate] = useState({ x: 0, y: 0 });
   const containerRef = useRef(null); // Reference to the parent container
   const svgRef = useRef(null); // Reference to the SVG container for exporting
@@ -172,14 +172,7 @@ export default function FeatureModelVisualization({ treeData, constraints }) {
     const svgBlob = new Blob([svgData], {
       type: "image/svg+xml;charset=utf-8",
     });
-    const svgUrl = URL.createObjectURL(svgBlob);
-
-    const downloadLink = document.createElement("a");
-    downloadLink.href = svgUrl;
-    downloadLink.download = "tree-visualization.svg";
-    document.body.appendChild(downloadLink);
-    downloadLink.click();
-    document.body.removeChild(downloadLink);
+    saveFile("tree-visualization.svg", svgBlob);
   };
 
   const straightPathFunc = (linkDatum) => {

@@ -9,7 +9,6 @@
     "@flamapy/ide-plugin-api": "*",
     "@flamapy/plugin-flamapy-engine": "*",
     "@flamapy/web-ui": "*",
-    "file-saver": "^2.0.5",
     "jszip": "^3.10.1"
   },
   "peerDependencies": {

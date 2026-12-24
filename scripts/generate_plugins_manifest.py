@@ -2,7 +2,7 @@
 """Generate the served plugins.conf.json from the tracked template + built wheels.
 
 ``plugins.conf.json`` lists the core wheels and every flamapy plugin the IDE knows
-(preinstalled or installable). The browser loader (``public/flamapy/flamapy.js``)
+(preinstalled or installable). The browser loader (``packages/flamapy-web-core/pyodide/flamapy.js``)
 ``micropip.install``s the exact wheel filenames it lists, at boot or when a plugin is
 installed. Those filenames embed versions, so they are build artifacts -- not source.
 The repo therefore tracks only ``plugins.conf.template.json`` (same structure, but each

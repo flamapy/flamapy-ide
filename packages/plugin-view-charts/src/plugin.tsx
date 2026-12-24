@@ -1,5 +1,5 @@
 import { createElement, useEffect, useState, type ComponentType } from 'react';
-import type { Disposable, FlamapyPlugin, PluginContext, ResultProvenance as Provenance } from '@flamapy/ide-plugin-api';
+import type { Disposable, FlamapyPlugin, PluginContext, ResultProvenance as Provenance, SaveFile } from '@flamapy/ide-plugin-api';
 import {
   Analysis,
   Catalog,
@@ -38,7 +38,7 @@ function makeFetchedChartView(options: {
   analysis: AnalysisService;
   action: string;
   label: string;
-  chart: ComponentType<{ data: unknown }>;
+  chart: ComponentType<{ data: unknown; saveFile: SaveFile }>;
 }) {
   const { ctx, worker, analysis, action, label, chart } = options;
   return function FetchedChartView() {
@@ -80,7 +80,7 @@ function makeFetchedChartView(options: {
         <div className="px-6">
           <ResultProvenance provenance={(data as { provenance?: Provenance }).provenance} />
         </div>
-        {createElement(chart, { data })}
+        {createElement(chart, { data, saveFile: ctx.shell.files.save })}
       </div>
     );
   };
@@ -206,7 +206,7 @@ export const chartsViewPlugin: FlamapyPlugin = {
     // --- Pareto front (dynamic view + commands) -------------------------------------
     let paretoData: unknown = null;
     function ParetoView() {
-      return createElement(ParetoFrontChart, { data: paretoData });
+      return createElement(ParetoFrontChart, { data: paretoData, saveFile: ctx.shell.files.save });
     }
     ctx.subscriptions.push(
       ctx.shell.views.register({

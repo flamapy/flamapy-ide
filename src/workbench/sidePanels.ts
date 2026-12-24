@@ -1,4 +1,6 @@
-import { createPluginSettings, type SidebarPanelDescriptor } from '@flamapy/ide-plugin-api';
+import type { SidebarPanelDescriptor } from '@flamapy/ide-plugin-api';
+
+import { shellSettings as settings } from './webHost';
 
 export type Side = 'left' | 'right';
 
@@ -18,7 +20,6 @@ export interface SidePanelLayout {
 export const DEFAULT_PANEL_WIDTH = 300;
 export const PANEL_WIDTH_LIMITS = { min: 200, max: 560 } as const;
 
-const settings = createPluginSettings('shell');
 const LAYOUT_KEY = 'sidePanels.layout';
 
 export function loadLayout(): SidePanelLayout {

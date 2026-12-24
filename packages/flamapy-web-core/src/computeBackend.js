@@ -7,31 +7,11 @@
 export const WASM = "wasm";
 export const REST = "rest";
 
-export const DEFAULT_REST_URL =
-  import.meta.env.VITE_REST_API_URL || "https://rest.flamapy.org";
-
-const BACKEND_KEY = "flamapy-ide.computeBackend";
-const URL_KEY = "flamapy-ide.restApiUrl";
+export const DEFAULT_REST_URL = "https://rest.flamapy.org";
 
 // flamapy-rest mounts every operation under this blueprint prefix; the
 // configurable URL is the server root and we append the API path + method.
 const API_PREFIX = "/api/v1/operations";
-
-export function loadBackend() {
-  return localStorage.getItem(BACKEND_KEY) === REST ? REST : WASM;
-}
-
-export function saveBackend(backend) {
-  localStorage.setItem(BACKEND_KEY, backend === REST ? REST : WASM);
-}
-
-export function loadRestUrl() {
-  return localStorage.getItem(URL_KEY) || DEFAULT_REST_URL;
-}
-
-export function saveRestUrl(url) {
-  localStorage.setItem(URL_KEY, url || DEFAULT_REST_URL);
-}
 
 // flamapy-rest derives the multipart field name from the facade parameter name:
 // a `*_path` parameter is sent as an uploaded file under its stripped name

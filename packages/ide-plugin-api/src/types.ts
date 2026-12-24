@@ -79,7 +79,7 @@ export interface PluginContext {
   services: ServiceRegistry;
   /** Disposed automatically (in reverse order) when the plugin deactivates. */
   subscriptions: Disposable[];
-  /** localStorage-backed key/value settings, namespaced by the plugin id. */
+  /** Key/value settings the host remembers, namespaced by the plugin id. */
   settings: PluginSettings;
 }
 
@@ -329,6 +329,15 @@ export interface FileHandlerDescriptor {
   importToUVL(content: string, extension: string): Promise<string>;
 }
 
+/** Where the host remembers settings: localStorage in the browser IDE. */
+export interface HostStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** Gives the user a file: a download in the browser IDE. */
+export type SaveFile = (name: string, data: Blob) => void | Promise<void>;
+
 export interface ShellApi {
   documents: DocumentStore;
   views: {
@@ -375,5 +384,9 @@ export interface ShellApi {
   };
   fileHandlers: {
     register(handler: FileHandlerDescriptor): Disposable;
+  };
+  files: {
+    /** Give the user a file. Use this and not a link, which only works in a web page. */
+    save: SaveFile;
   };
 }

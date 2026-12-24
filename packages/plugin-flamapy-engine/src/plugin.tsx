@@ -1,4 +1,5 @@
 import type { FlamapyPlugin, Marker, PluginContext } from '@flamapy/ide-plugin-api';
+import { createWorkerClient, DEFAULT_REST_URL } from '@flamapy/web-core';
 import { createElement } from 'react';
 
 import { createAnalysisService } from './analysisService';
@@ -11,7 +12,7 @@ import {
   type ConfiguratorService,
   type ValidationResult,
 } from './services';
-import { createWorkerServices } from './workerService';
+import { createWorkerServices, type FlamapyEngineHost } from './workerService';
 // @ts-expect-error untyped JSX components
 import BackendSettingsModal from './ui/BackendSettingsModal.jsx';
 // @ts-expect-error untyped JSX components
@@ -53,7 +54,7 @@ function markersFrom(validation: ValidationResult | null): Marker[] {
  * WASM/REST operation dispatch — exposed as services. Registers the backend-settings
  * and plugin-manager modals behind shell commands so any chrome can open them.
  */
-export const flamapyEnginePlugin: FlamapyPlugin = {
+export const createFlamapyEnginePlugin = (host: FlamapyEngineHost): FlamapyPlugin => ({
   manifest: {
     id: 'flamapy.engine',
     name: 'Flamapy Analysis Engine',
@@ -67,7 +68,9 @@ export const flamapyEnginePlugin: FlamapyPlugin = {
   },
 
   activate(ctx: PluginContext): void {
-    const services = createWorkerServices();
+    const services = createWorkerServices(ctx.settings, (pluginChoices) =>
+      createWorkerClient({ createWorker: host.createWorker, assets: host.assets, pluginChoices }),
+    );
     ctx.subscriptions.push({ dispose: () => services.dispose() });
 
     ctx.subscriptions.push(ctx.services.provide(EngineWorker, services.worker));
@@ -76,6 +79,8 @@ export const flamapyEnginePlugin: FlamapyPlugin = {
     const analysis = createAnalysisService({
       worker: services.worker,
       documents: ctx.shell.documents,
+      settings: ctx.settings,
+      defaultRestUrl: host.defaultRestUrl,
       onError: (label, message) => ctx.shell.output.show(label, message),
     });
     ctx.subscriptions.push(ctx.services.provide(Analysis, analysis));
@@ -116,6 +121,7 @@ export const flamapyEnginePlugin: FlamapyPlugin = {
         ctx.shell.modals.open((close) =>
           createElement(BackendSettingsModal, {
             url: analysis.restApiUrl,
+            defaultUrl: host.defaultRestUrl ?? DEFAULT_REST_URL,
             onSave: (url: string) => {
               analysis.setRestApiUrl(url);
               close();
@@ -126,4 +132,4 @@ export const flamapyEnginePlugin: FlamapyPlugin = {
       }),
     );
   },
-};
+});

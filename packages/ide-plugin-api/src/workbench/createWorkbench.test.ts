@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { createMemoryStorage } from '../settings';
 import { createWorkbench } from './createWorkbench';
 
 function makeView(id: string, overrides: Record<string, unknown> = {}) {
@@ -78,5 +79,23 @@ describe('workbench shell', () => {
     workbench.shell.sidebar.show('outline');
     workbench.shell.sidebar.show('missing');
     expect(shown).toEqual(['outline']);
+  });
+
+  it('files.save hands the file to the host, and fails where there is none', async () => {
+    const saved: string[] = [];
+    const workbench = createWorkbench('', { saveFile: (name) => void saved.push(name) });
+    await workbench.shell.files.save('a.txt', new Blob(['a']));
+    expect(saved).toEqual(['a.txt']);
+    await expect(createWorkbench().shell.files.save('a.txt', new Blob())).rejects.toThrow();
+  });
+
+  it("keeps the plugins' settings in the host's storage", async () => {
+    const storage = createMemoryStorage();
+    const workbench = createWorkbench('', { host: { storage } });
+    await workbench.host.activateOne({
+      manifest: { id: 'acme.tool', name: 'Tool', version: '1.0.0' },
+      activate: (ctx) => ctx.settings.set('size', 3),
+    });
+    expect(storage.getItem('flamapy-ide.acme.tool.size')).toBe('3');
   });
 });

@@ -12,6 +12,7 @@ export const {
   compatibilityProblem,
   createContributionStore,
   createDocumentStore,
+  createMemoryStorage,
   createPluginSettings,
   createServiceRegistry,
   createWorkbench,

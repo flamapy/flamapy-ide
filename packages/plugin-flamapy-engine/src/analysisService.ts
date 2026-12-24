@@ -1,14 +1,12 @@
 import {
   AUTO_SOLVER,
   REST,
+  WASM,
   executeRestOperationWithConfig,
   executeRestOperationWithProvenance,
-  loadBackend,
-  loadRestUrl,
-  saveBackend,
-  saveRestUrl,
+  DEFAULT_REST_URL,
 } from '@flamapy/web-core';
-import type { Disposable, DocumentStore, OperationResult, ResultProvenance } from '@flamapy/ide-plugin-api';
+import type { Disposable, DocumentStore, PluginSettings, OperationResult, ResultProvenance } from '@flamapy/ide-plugin-api';
 
 import type {
   AnalysisService,
@@ -59,18 +57,20 @@ function listenerSet(): { add(l: () => void): Disposable; fire(): void } {
 export function createAnalysisService(options: {
   worker: EngineWorkerService;
   documents: DocumentStore;
+  settings: PluginSettings;
+  defaultRestUrl?: string;
   /** Called when validation fails at the transport level (worker crash etc.). */
   onError?(label: string, message: string): void;
 }): AnalysisService & { dispose(): void } {
-  const { worker, documents, onError } = options;
+  const { worker, documents, settings, defaultRestUrl = DEFAULT_REST_URL, onError } = options;
 
   let validation: ValidationResult | null = null;
   let validatedVersion = -1;
   let inflight: Promise<ValidationResult | null> | null = null;
   const validationListeners = listenerSet();
 
-  let computeBackend = loadBackend();
-  let restApiUrl = loadRestUrl();
+  let computeBackend = settings.get('computeBackend', WASM) === REST ? REST : WASM;
+  let restApiUrl = settings.get('restApiUrl', '') || defaultRestUrl;
   const computeListeners = listenerSet();
 
   let selectedSolver = AUTO_SOLVER;
@@ -224,12 +224,12 @@ export function createAnalysisService(options: {
     },
     setComputeBackend(backend) {
       computeBackend = backend;
-      saveBackend(backend);
+      settings.set('computeBackend', backend);
       computeListeners.fire();
     },
     setRestApiUrl(url) {
-      restApiUrl = url;
-      saveRestUrl(url);
+      restApiUrl = url || defaultRestUrl;
+      settings.set('restApiUrl', url);
       computeListeners.fire();
     },
     onComputeBackendChange: (listener) => computeListeners.add(listener),

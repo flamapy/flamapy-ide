@@ -44,7 +44,7 @@ describe('assertRemoteBundle', () => {
     expect(() => assertRemoteBundle('', {})).toThrow(/does not default-export/);
     const future = { ...plugin, manifest: { ...plugin.manifest, engines: { pluginApi: '^2.0.0' } } };
     expect(() => assertRemoteBundle('', { default: future })).toThrow(
-      /requires plugin API \^2\.0\.0, but this IDE provides 1\.0\.0/,
+      /requires plugin API \^2\.0\.0, but this IDE provides 1\.1\.0/,
     );
   });
 });

@@ -1,5 +1,5 @@
 # Native test/dev dependencies for the IDE's Python bridge
-# (public/flamapy/flamapy_ide.py — the module Pyodide runs in the browser).
+# (packages/flamapy-web-core/pyodide/flamapy_ide.py — the module Pyodide runs in the browser).
 #
 # The flamapy packages are intentionally NOT pinned here. CI installs the exact
 # wheels served to the browser from public/flamapy/ (see pytest.yaml), so the

@@ -1,8 +1,9 @@
 import { compatibilityProblem } from './manifest';
-import { createPluginSettings } from './settings';
+import { createMemoryStorage, createPluginSettings } from './settings';
 import type {
   Disposable,
   FlamapyPlugin,
+  HostStorage,
   PluginContext,
   ServiceRegistry,
   ShellApi,
@@ -40,6 +41,8 @@ export interface PluginHostOptions {
     isEnabled(id: string): boolean;
     setEnabled(id: string, enabled: boolean): void;
   };
+  /** Where the plugins' settings are kept. Default: in memory. */
+  storage?: HostStorage;
 }
 
 /**
@@ -66,6 +69,7 @@ export class PluginHost {
   private log: NonNullable<PluginHostOptions['log']>;
   private activationTimeoutMs: number;
   private enablement: NonNullable<PluginHostOptions['enablement']>;
+  private storage: HostStorage;
 
   /**
    * `shell` is either the one ShellApi every plugin gets, or a factory giving each plugin
@@ -78,6 +82,7 @@ export class PluginHost {
   ) {
     this.log =
       options.log ?? ((message, error) => console.error(message, error)); // eslint-disable-line no-console
+    this.storage = options.storage ?? createMemoryStorage();
     this.activationTimeoutMs = options.activationTimeoutMs ?? 10_000;
     const disabled = new Set<string>();
     this.enablement = options.enablement ?? {
@@ -287,7 +292,7 @@ export class PluginHost {
       shell: typeof this.shell === 'function' ? this.shell(id) : this.shell,
       services: this.services,
       subscriptions: [],
-      settings: createPluginSettings(id),
+      settings: createPluginSettings(id, this.storage),
     };
     this.contexts.set(id, context);
     const activation = Promise.resolve().then(() => record.plugin.activate(context));

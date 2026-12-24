@@ -1,9 +1,9 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-undef */
-importScripts("pyodide/pyodide.js");
-
 class Flamapy {
-  constructor() {
+  // assets: { bridge, pyodide, wheels }, absolute addresses (the last two are folders).
+  constructor(assets) {
+    this.assets = assets;
     this.pyodide = null;
     this.isValid = false;
     this.pluginsConfig = null;
@@ -19,13 +19,14 @@ class Flamapy {
   }
 
   async loadFlamapy(choices = {}) {
+    importScripts(new URL("pyodide.js", this.assets.pyodide).href);
     const [pythonFile, configResponse] = await Promise.all([
-      fetch("flamapy/flamapy_ide.py"),
-      fetch("flamapy/plugins.conf.json"),
+      fetch(this.assets.bridge),
+      fetch(new URL("plugins.conf.json", this.assets.wheels)),
     ]);
     this.pluginsConfig = await configResponse.json();
 
-    const pyodideInstance = await loadPyodide({ indexURL: "pyodide" });
+    const pyodideInstance = await loadPyodide({ indexURL: this.assets.pyodide });
     await pyodideInstance.loadPackage("micropip");
 
     const plugins = Flamapy.bootPlugins(this.pluginsConfig, choices);
@@ -42,7 +43,7 @@ class Flamapy {
     ];
 
     const installStatements = allWheels
-      .map((w) => `await micropip.install(${JSON.stringify(Flamapy.wheelRef(w))}, deps=False)`)
+      .map((w) => `await micropip.install(${JSON.stringify(this.wheelUrl(w))}, deps=False)`)
       .join("\n");
 
     await pyodideInstance.runPythonAsync(`
@@ -56,9 +57,11 @@ ${installStatements}
     this.pyodide = pyodideInstance;
   }
 
-  // A served wheel ("flamapy/<file>") or an absolute URL as is.
-  static wheelRef(wheel) {
-    return wheel.includes("://") ? wheel : `flamapy/${wheel}`;
+  // A served wheel (its file name), or an address: absolute, or a path next to the
+  // wheels' folder ("flamapy/<file>", as earlier versions remembered them).
+  wheelUrl(wheel) {
+    const folder = this.assets.wheels;
+    return new URL(wheel, wheel.includes("/") ? new URL("..", folder) : folder).href;
   }
 
   // The plugins.conf.json the worker booted from, plus which plugins it installed.
@@ -76,17 +79,16 @@ ${installStatements}
   }
 
   // Install one plugin's wheels at runtime and return the refreshed catalog.
-  // `wheelRefs` are micropip targets: a bundled path ("flamapy/<name>-<ver>.whl")
-  // or an absolute URL. `deps=False` mirrors loadFlamapy, so the caller must list
-  // every dependency wheel; `pyodidePackages` covers native packages served by
-  // Pyodide (e.g. python-sat).
+  // `wheelRefs` are served wheels (file names) or URLs (see wheelUrl). `deps=False`
+  // mirrors loadFlamapy, so the caller must list every dependency wheel;
+  // `pyodidePackages` covers native packages served by Pyodide (e.g. python-sat).
   async installPlugin(data) {
     const { wheelRefs = [], pyodidePackages = [] } = data || {};
     await this.pyodide.loadPackage("micropip");
     if (pyodidePackages.length > 0) {
       await this.pyodide.loadPackage(pyodidePackages);
     }
-    this.pyodide.globals.set("wheel_refs", JSON.stringify(wheelRefs));
+    this.pyodide.globals.set("wheel_refs", JSON.stringify(wheelRefs.map((ref) => this.wheelUrl(ref))));
     await this.pyodide.runPythonAsync(`
 import micropip, json
 for _ref in json.loads(wheel_refs):

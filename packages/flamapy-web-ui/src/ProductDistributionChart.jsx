@@ -13,6 +13,8 @@ import {
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
 
+import { savePng } from './savePng';
+
 // Registrar los componentes de Chart.js
 ChartJS.register(
   CategoryScale,
@@ -25,17 +27,10 @@ ChartJS.register(
   Filler
 );
 
-const ProductDistributionChart = ({ data }) => {
+const ProductDistributionChart = ({ data, saveFile }) => {
   const chartRef = useRef(null);
 
-  const downloadPNG = () => {
-    const url = chartRef.current?.toBase64Image();
-    if (!url) return;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'configuration-distribution.png';
-    a.click();
-  };
+  const downloadPNG = () => savePng(chartRef.current, 'configuration-distribution.png', saveFile);
   // Verificamos si los datos ya existen y tienen la estructura esperada
   const { x, y, unit, descriptive_statistics } = data || {};
   const isPercentage = unit === 'percent';
@@ -151,6 +146,7 @@ const ProductDistributionChart = ({ data }) => {
 };
 
 ProductDistributionChart.propTypes = {
+  saveFile: PropTypes.func.isRequired,
   data: PropTypes.shape({
     x: PropTypes.array,
     y: PropTypes.array,

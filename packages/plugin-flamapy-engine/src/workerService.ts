@@ -1,9 +1,9 @@
 import {
-  createWorkerClient,
   installedBackends as backendsOf,
+  type EngineAssets,
   type WorkerClient,
 } from '@flamapy/web-core';
-import type { Disposable } from '@flamapy/ide-plugin-api';
+import type { Disposable, PluginSettings } from '@flamapy/ide-plugin-api';
 
 import type {
   CatalogService,
@@ -12,13 +12,12 @@ import type {
   PythonPluginDescriptor,
 } from './services';
 
-// Wheels installed from a URL are remembered so they are re-applied on the next load. The
-// key predates v3 — existing users' installed plugins must keep working.
-const INSTALLED_PLUGINS_KEY = 'flamapy-ide-installed-plugins';
+// Wheels installed from a URL are remembered so they are re-applied on the next load.
+const INSTALLED_PLUGINS_KEY = 'installedPlugins';
 // The user's decisions about the known flamapy plugins (plugins.conf.json): key ->
 // installed. A plugin without a decision follows its `preinstalled` flag. The worker
-// boots exactly the resulting set (see public/flamapy/flamapy.js bootPlugins).
-const PLUGIN_CHOICES_KEY = 'flamapy-ide-flamapy-plugins';
+// boots exactly the resulting set (see flamapy.js bootPlugins in web-core).
+const PLUGIN_CHOICES_KEY = 'flamapyPlugins';
 
 /** A plugin entry of the served plugins.conf.json. */
 interface ConfigPlugin {
@@ -39,26 +38,12 @@ function configPlugins(config: unknown): ConfigPlugin[] {
   return Array.isArray(plugins) ? (plugins as ConfigPlugin[]) : [];
 }
 
-export function loadPluginChoices(): Record<string, boolean> {
-  try {
-    const raw = localStorage.getItem(PLUGIN_CHOICES_KEY);
-    const choices = raw ? JSON.parse(raw) : {};
-    return choices && typeof choices === 'object' && !Array.isArray(choices) ? choices : {};
-  } catch {
-    return {};
-  }
-}
-
-function savePluginChoice(key: string, installed: boolean): void {
-  localStorage.setItem(
-    PLUGIN_CHOICES_KEY,
-    JSON.stringify({ ...loadPluginChoices(), [key]: installed }),
-  );
-}
-
-// A served wheel ("flamapy/<file>") or an absolute URL as is (as in flamapy.js).
-function wheelRef(wheel: string): string {
-  return wheel.includes('://') ? wheel : `flamapy/${wheel}`;
+/** What the page (or whatever runs the engine) gives it; see createWorkerClient. */
+export interface FlamapyEngineHost {
+  createWorker(): Worker;
+  assets(): EngineAssets;
+  /** The REST server used until the user sets one. */
+  defaultRestUrl?: string;
 }
 
 // Wheel file names are `<distribution>-<version>[-<tags>].whl` (PEP 427).
@@ -76,20 +61,6 @@ export function wheelVersion(refs: string[]): string | undefined {
   return own ? wheelFileVersion(own) : undefined;
 }
 
-export function loadInstalledPlugins(): PythonPluginDescriptor[] {
-  try {
-    const raw = localStorage.getItem(INSTALLED_PLUGINS_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveInstalledPlugins(list: PythonPluginDescriptor[]): void {
-  localStorage.setItem(INSTALLED_PLUGINS_KEY, JSON.stringify(list));
-}
-
 function pluginSignature(descriptor: PythonPluginDescriptor): string {
   return descriptor.key || (descriptor.wheelRefs || []).join('|');
 }
@@ -105,8 +76,27 @@ export interface WorkerServices {
  * Also owns the "re-apply remembered Python plugin installs on every boot" behavior.
  */
 export function createWorkerServices(
-  client: WorkerClient = createWorkerClient({ pluginChoices: loadPluginChoices }),
+  settings: PluginSettings,
+  makeClient: (pluginChoices: () => Record<string, boolean>) => WorkerClient,
 ): WorkerServices {
+  function loadPluginChoices(): Record<string, boolean> {
+    const choices = settings.get<unknown>(PLUGIN_CHOICES_KEY, null);
+    return choices && typeof choices === 'object' && !Array.isArray(choices)
+      ? (choices as Record<string, boolean>)
+      : {};
+  }
+  function savePluginChoice(key: string, installed: boolean): void {
+    settings.set(PLUGIN_CHOICES_KEY, { ...loadPluginChoices(), [key]: installed });
+  }
+  function loadInstalledPlugins(): PythonPluginDescriptor[] {
+    const list = settings.get<unknown>(INSTALLED_PLUGINS_KEY, null);
+    return Array.isArray(list) ? list : [];
+  }
+  function saveInstalledPlugins(list: PythonPluginDescriptor[]): void {
+    settings.set(INSTALLED_PLUGINS_KEY, list);
+  }
+
+  const client = makeClient(loadPluginChoices);
   const stateListeners = new Set<() => void>();
   const catalogListeners = new Set<() => void>();
   let lastLoaded = client.getState().isLoaded;
@@ -174,7 +164,7 @@ export function createWorkerServices(
       throw new Error(`${plugin.label} can't run in the browser yet.`);
     }
     await client.installPlugin({
-      wheelRefs: plugin.wheels.map(wheelRef),
+      wheelRefs: plugin.wheels,
       pyodidePackages: plugin.pyodidePackages,
     });
   }

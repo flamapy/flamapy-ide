@@ -1,5 +1,5 @@
 // Turns the plugin capability catalog emitted by the Pyodide bridge
-// (public/flamapy/flamapy_ide.py get_plugin_catalog) into the operation lists the
+// (../pyodide/flamapy_ide.py get_plugin_catalog) into the operation lists the
 // toolbar renders. The bridge is the single source of truth for *which backends*
 // implement *which operations*; this module only layers on the IDE's presentation
 // (nice labels, input prompts, menu order). Attribute optimization, which has a

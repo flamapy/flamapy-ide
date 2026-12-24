@@ -1,14 +1,14 @@
 import {
-  createPluginSettings,
   loadRemotePlugin,
   type PluginHostOptions,
   type PluginRecord,
   type Workbench,
 } from '@flamapy/ide-plugin-api';
 
+import { shellSettings as settings } from './webHost';
+
 // Shell settings namespace for plugin management: which plugins the user turned off,
 // the experimental remote-plugin loader flag and the remembered remote plugin URLs.
-const settings = createPluginSettings('shell');
 const DISABLED_KEY = 'plugins.disabled';
 const FLAG_KEY = 'experimental.remotePlugins';
 const URLS_KEY = 'remotePlugins.urls';

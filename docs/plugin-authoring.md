@@ -42,7 +42,7 @@ installed, following the runtime catalog.
 
 ### Versioning
 
-`PLUGIN_API_VERSION` (currently `1.0.0`) follows semver. A minor release only adds API;
+`PLUGIN_API_VERSION` (currently `1.1.0`) follows semver. A minor release only adds API;
 a major release may break plugins and is announced first.
 
 Declare the range you build against in `manifest.engines.pluginApi`, e.g. `"^1.0.0"`.
@@ -138,8 +138,19 @@ plugin can be retried.
 - **`ctx.shell.output` / `problems` / `modals` / `fileHandlers`:** the bottom output
   panel, diagnostic markers per source, the modal stack, and importers for foreign file
   extensions.
+- **`ctx.shell.files`:** `save(name, blob)` gives the user a file (since API 1.1).
 - **`ctx.services`:** the typed service registry (see below).
-- **`ctx.settings`:** localStorage-backed key/value settings, namespaced by plugin id.
+- **`ctx.settings`:** key/value settings the host remembers (localStorage in the browser),
+  namespaced by plugin id.
+
+### Plugins don't know where they run
+
+The IDE is a web page today, and its packages are meant to run in a VS Code extension too.
+So a plugin takes what depends on the page from its host: `ctx.settings` instead of
+`localStorage`, `ctx.shell.files.save` instead of a download link, and no address of the
+site. For the packages in this repository a test checks it
+(`src/workbench/portablePackages.test.ts`); what the web page provides is in
+`src/workbench/webHost.ts`.
 
 ### The model belongs to flamapy
 

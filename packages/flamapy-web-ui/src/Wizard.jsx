@@ -5,9 +5,7 @@ import Question from "./Question";
 import Information from "./Information";
 import Configuration from "./Configuration";
 
-function Wizard({ call, setHistory }) {
-  const applyURL = import.meta.env?.VITE_APPLY_CONFIGURATION_URL;
-
+function Wizard({ call, setHistory, saveFile, finishLabel = "Download configuration" }) {
   const [isImported, setIsImported] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [selectedAnswer, setSelectedAnswer] = useState([]);
@@ -65,12 +63,7 @@ function Wizard({ call, setHistory }) {
     }
     const jsonData = JSON.stringify(configuration, null, 2);
     const blob = new Blob([jsonData], { type: "application/json" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = "configuration.json";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    saveFile("configuration.json", blob);
   }
 
   async function nextQuestion() {
@@ -112,9 +105,7 @@ function Wizard({ call, setHistory }) {
           </CustomButton>
           <CustomButton active={isImported} onClick={nextQuestion}>
             {configuration
-              ? applyURL
-                ? "Apply configuration"
-                : "Download configuration"
+              ? finishLabel
               : "Next"}
           </CustomButton>
         </div>

@@ -6,7 +6,7 @@ import {
   analysisOperationsForSolver,
 } from "./operationCatalog";
 
-// A catalog shaped like get_plugin_catalog() in public/flamapy/flamapy_ide.py.
+// A catalog shaped like get_plugin_catalog() in pyodide/flamapy_ide.py.
 // Defaults sat/bdd/z3 plus a runtime-installed extra backend "sdd".
 const catalog = {
   plugins: [

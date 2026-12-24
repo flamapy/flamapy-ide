@@ -13,6 +13,8 @@ import {
 } from 'chart.js';
 import { Bar, Scatter, Line } from 'react-chartjs-2';
 
+import { savePng } from './savePng';
+
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -24,19 +26,12 @@ ChartJS.register(
   Legend
 );
 
-const ParetoFrontChart = ({ data }) => {
+const ParetoFrontChart = ({ data, saveFile }) => {
   const chartRef = useRef(null);
   const { objectives = [], solutions = [] } = data || {};
   const numObjectives = objectives.length;
 
-  const downloadPNG = () => {
-    const url = chartRef.current?.toBase64Image();
-    if (!url) return;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pareto-front-${numObjectives}d.png`;
-    a.click();
-  };
+  const downloadPNG = () => savePng(chartRef.current, `pareto-front-${numObjectives}d.png`, saveFile);
 
   // --- LÓGICA PARA 1 OBJETIVO (BAR CHART) ---
   const barData = {
@@ -155,6 +150,7 @@ const ParetoFrontChart = ({ data }) => {
 };
 
 ParetoFrontChart.propTypes = {
+  saveFile: PropTypes.func.isRequired,
   data: PropTypes.shape({
     objectives: PropTypes.arrayOf(PropTypes.string),
     solutions: PropTypes.arrayOf(PropTypes.shape({

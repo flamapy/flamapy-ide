@@ -11,6 +11,8 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 
+import { savePng } from './savePng';
+
 // Registramos los componentes necesarios para un gráfico de barras
 ChartJS.register(
   CategoryScale,
@@ -21,17 +23,10 @@ ChartJS.register(
   Legend
 );
 
-const FeatureInclusionProbabilitiesChart = ({ data }) => {
+const FeatureInclusionProbabilitiesChart = ({ data, saveFile }) => {
   const chartRef = useRef(null);
 
-  const downloadPNG = () => {
-    const url = chartRef.current?.toBase64Image();
-    if (!url) return;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'feature-inclusion-probabilities.png';
-    a.click();
-  };
+  const downloadPNG = () => savePng(chartRef.current, 'feature-inclusion-probabilities.png', saveFile);
 
   // Extraemos x, y y colors del objeto recibido
   // Se espera una estructura: { x: [], y: [], colors: [] }
@@ -155,6 +150,7 @@ const FeatureInclusionProbabilitiesChart = ({ data }) => {
 };
 
 FeatureInclusionProbabilitiesChart.propTypes = {
+  saveFile: PropTypes.func.isRequired,
   data: PropTypes.shape({
     x: PropTypes.array,
     y: PropTypes.array,

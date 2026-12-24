@@ -7,7 +7,7 @@ import {
 } from "./computeBackend";
 
 // formatFacadeResult is a JS port of _serialize_facade_result in
-// public/flamapy/flamapy_ide.py — these tests pin the behaviours that must
+// pyodide/flamapy_ide.py — these tests pin the behaviours that must
 // stay in sync so REST and WASM results render identically.
 describe("formatFacadeResult", () => {
   it("explains a null result instead of rendering 'null'", () => {

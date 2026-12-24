@@ -9,6 +9,7 @@ import type {
   Marker,
   MenuItemDescriptor,
   OperationContribution,
+  SaveFile,
   ServiceRegistry,
   ShellApi,
   SidebarPanelDescriptor,
@@ -74,7 +75,7 @@ export interface Workbench {
  */
 export function createWorkbench(
   initialText = '',
-  options: { host?: PluginHostOptions } = {},
+  options: { host?: PluginHostOptions; saveFile?: SaveFile } = {},
 ): Workbench {
   const documents = createDocumentStore(initialText);
   const services = createServiceRegistry();
@@ -196,6 +197,14 @@ export function createWorkbench(
             }
           },
         };
+      },
+    },
+    files: {
+      async save(name, data) {
+        if (!options.saveFile) {
+          throw new Error('Files cannot be saved here.');
+        }
+        await options.saveFile(name, data);
       },
     },
   };

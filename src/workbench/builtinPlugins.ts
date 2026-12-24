@@ -1,9 +1,11 @@
 import type { FlamapyPlugin } from '@flamapy/ide-plugin-api';
-import { flamapyEnginePlugin } from '@flamapy/plugin-flamapy-engine';
+import { createFlamapyEnginePlugin } from '@flamapy/plugin-flamapy-engine';
 import { graphViewPlugin } from '@flamapy/plugin-view-graph';
 import { chartsViewPlugin } from '@flamapy/plugin-view-charts';
 import { flowMapViewPlugin } from '@flamapy/plugin-view-flowmap';
-import { configuratorPlugin } from '@flamapy/plugin-configurator';
+import { createConfiguratorPlugin } from '@flamapy/plugin-configurator';
+
+import { configuratorHost, engineHost } from './webHost';
 
 /**
  * First-party plugins compiled into the IDE, activated at workbench startup in
@@ -11,9 +13,9 @@ import { configuratorPlugin } from '@flamapy/plugin-configurator';
  * from the legacy EditorPage orchestration.
  */
 export const builtinPlugins: FlamapyPlugin[] = [
-  flamapyEnginePlugin,
+  createFlamapyEnginePlugin(engineHost),
   graphViewPlugin,
   chartsViewPlugin,
   flowMapViewPlugin,
-  configuratorPlugin,
+  createConfiguratorPlugin(configuratorHost),
 ];

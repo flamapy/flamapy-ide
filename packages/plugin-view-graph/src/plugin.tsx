@@ -62,7 +62,13 @@ function makeGraphView(ctx: PluginContext, analysis: AnalysisService) {
         </div>
       );
     }
-    return <FeatureModelVisualization treeData={featureTree} constraints={constraints} />;
+    return (
+      <FeatureModelVisualization
+        treeData={featureTree}
+        constraints={constraints}
+        saveFile={ctx.shell.files.save}
+      />
+    );
   };
 }
 

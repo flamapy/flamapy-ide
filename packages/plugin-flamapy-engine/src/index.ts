@@ -1,6 +1,7 @@
-export { flamapyEnginePlugin } from './plugin';
+export { createFlamapyEnginePlugin } from './plugin';
 export { validModelGate } from './gate';
 export { wheelVersion } from './workerService';
+export type { FlamapyEngineHost } from './workerService';
 export {
   Analysis,
   Catalog,

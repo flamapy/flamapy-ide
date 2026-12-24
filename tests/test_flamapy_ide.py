@@ -1,7 +1,7 @@
 import pytest
 import json
 from flamapy.core.exceptions import FlamaException, NoCompatibleBackendError
-from public.flamapy.flamapy_ide import (
+from flamapy_ide import (
     process_uvl_file, execute_facade_operation,
     execute_facade_operation_with_config, feature_tree,
     execute_export_transformation,
@@ -168,7 +168,7 @@ def test_dict_result_serializes_as_list():
 def test_feature_tree():
     process_uvl_file('./tests/test_models/uvlfile.uvl')
     
-    from public.flamapy.flamapy_ide import fm
+    from flamapy_ide import fm
     root = fm.fm_model.root
     
     result = feature_tree(root)
@@ -181,7 +181,7 @@ def test_feature_tree():
 # The catalog describes every input of an operation for the IDE's input form
 # (InputSpec kinds), with the descriptor's doc as the operation's tooltip.
 def test_plugin_catalog_input_specs():
-    from public.flamapy.flamapy_ide import get_plugin_catalog
+    from flamapy_ide import get_plugin_catalog
     operations = {op['method']: op for op in json.loads(get_plugin_catalog())['operations']}
     sampling = operations['sampling']
     assert sampling['inputs'] == [
@@ -197,7 +197,7 @@ def test_plugin_catalog_input_specs():
 # for: only that input is left out, not the operation. The ones that need a configuration
 # are run from the configuration panel.
 def test_plugin_catalog_optional_configuration():
-    from public.flamapy.flamapy_ide import get_plugin_catalog
+    from flamapy_ide import get_plugin_catalog
     operations = {op['method']: op for op in json.loads(get_plugin_catalog())['operations']}
     for name in ('configurations', 'configurations_number'):
         assert operations[name]['inputs'] == []
@@ -208,7 +208,7 @@ def test_plugin_catalog_optional_configuration():
 
 # Only the solvers make a tab, not the diagnosis plugin that comes with flamapy-sat.
 def test_plugin_catalog_solvers():
-    from public.flamapy.flamapy_ide import get_plugin_catalog
+    from flamapy_ide import get_plugin_catalog
     assert [p['backend'] for p in json.loads(get_plugin_catalog())['plugins']] == ['bdd', 'sat', 'z3']
 
 
@@ -223,7 +223,7 @@ def test_execute_facade_operation_with_data():
 
 # A list of records (e.g. from a plugin operation) is a table with a column per key.
 def test_records_as_view():
-    from public.flamapy.flamapy_ide import _result_view
+    from flamapy_ide import _result_view
     assert _result_view('records', [{'name': 'a', 'size': 1}, {'name': 'b', 'extra': [1, 2]}]) == {
         'kind': 'table', 'columns': ['Name', 'Size', 'Extra'],
         'rows': [['a', 1, None], ['b', None, '1, 2']]}

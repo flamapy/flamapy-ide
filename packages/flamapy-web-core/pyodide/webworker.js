@@ -1,28 +1,22 @@
 /* eslint-disable no-undef */
-importScripts("flamapy/flamapy.js");
-// The page passes the user's flamapy plugin choices ({key: installed}) in the URL:
-// webworker.js?plugins=<JSON>. Without them, the preinstalled plugins boot.
-function pluginChoices() {
-  try {
-    return JSON.parse(new URLSearchParams(self.location.search).get("plugins") || "{}");
-  } catch {
-    return {};
-  }
-}
+// The first message is { command: "boot", assets, pluginChoices }: the worker knows no
+// address of its own (see createWorkerClient). pluginChoices is {key: installed}.
+let flamapyReadyPromise;
 
-async function loadFlamapyWorker() {
-  self.flamapy = new Flamapy();
-  await self.flamapy.loadFlamapy(pluginChoices());
-}
-let flamapyReadyPromise = loadFlamapyWorker()
-  .then(async () =>
+async function boot({ assets, pluginChoices }) {
+  try {
+    importScripts(assets.loader);
+    self.flamapy = new Flamapy(assets);
+    await self.flamapy.loadFlamapy(pluginChoices);
     self.postMessage({
       status: "loaded",
       pluginsConfig: self.flamapy.getPluginsConfig(),
       pluginCatalog: await self.flamapy.getPluginCatalog(),
-    })
-  )
-  .catch((exception) => self.postMessage({ status: "error", exception }));
+    });
+  } catch (exception) {
+    self.postMessage({ status: "error", exception });
+  }
+}
 
 async function handleMessage(event) {
   await flamapyReadyPromise;
@@ -91,6 +85,10 @@ async function handleMessage(event) {
 let messageQueue = Promise.resolve();
 
 self.onmessage = (event) => {
+  if (event.data?.command === "boot") {
+    flamapyReadyPromise = boot(event.data);
+    return;
+  }
   // The interrupt buffer must bypass the queue — its whole point is to act
   // while an operation is still running.
   if (event.data?.command === "setInterruptBuffer") {

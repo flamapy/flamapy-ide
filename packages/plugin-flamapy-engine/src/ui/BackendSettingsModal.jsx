@@ -2,13 +2,12 @@
 import { useState } from "react";
 // Direct file import: the web-ui barrel pulls monaco (untestable in node).
 import Modal from "@flamapy/web-ui/src/ui/Modal.jsx";
-import { DEFAULT_REST_URL } from "@flamapy/web-core";
 
 // Lets the user point the "Remote API" compute backend at a flamapy-rest server.
-// Defaults to DEFAULT_REST_URL (rest.flamapy.org) and is reachable from the
+// Defaults to `defaultUrl` and is reachable from the
 // Compute section in the toolbar.
-function BackendSettingsModal({ url, onSave, onCancel }) {
-  const [value, setValue] = useState(url || DEFAULT_REST_URL);
+function BackendSettingsModal({ url, defaultUrl, onSave, onCancel }) {
+  const [value, setValue] = useState(url || defaultUrl);
   const trimmed = value.trim();
   const canSave = /^https?:\/\/.+/.test(trimmed);
 
@@ -34,7 +33,7 @@ function BackendSettingsModal({ url, onSave, onCancel }) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && save()}
-          placeholder={DEFAULT_REST_URL}
+          placeholder={defaultUrl}
           autoFocus
           className="w-full py-2 px-3 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 sm:text-sm"
         />
@@ -47,10 +46,10 @@ function BackendSettingsModal({ url, onSave, onCancel }) {
         <div className="mt-3">
           <button
             className="text-xs text-[#356C99] hover:underline"
-            onClick={() => setValue(DEFAULT_REST_URL)}
+            onClick={() => setValue(defaultUrl)}
             type="button"
           >
-            Reset to default ({DEFAULT_REST_URL})
+            Reset to default ({defaultUrl})
           </button>
         </div>
 

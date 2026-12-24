@@ -318,12 +318,12 @@ pip install -r requirements.txt
 # flamapy_configurator is not on PyPI — install the vendored wheel:
 pip install public/flamapy/flamapy_configurator-2.0.1-py3-none-any.whl
 
-pytest --cov=public tests/
+pytest --cov=flamapy_ide tests/
 ```
 
 ### Wheel management
 
-Python wheels served to Pyodide are stored in `public/flamapy/`. To update them after changing versions in the Makefile:
+The Python side of the engine is in `packages/flamapy-web-core/pyodide/`: the worker, its loader and `flamapy_ide.py`. The wheels served to Pyodide are stored in `public/flamapy/`. To update them after changing versions in the Makefile:
 
 ```bash
 # Download all wheels from PyPI and remove stale ones

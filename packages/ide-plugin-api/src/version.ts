@@ -4,7 +4,7 @@
  * `manifest.engines.pluginApi` (e.g. `'^1.0.0'`) and the host refuses to activate a
  * plugin whose range this version does not satisfy.
  */
-export const PLUGIN_API_VERSION = '1.0.0';
+export const PLUGIN_API_VERSION = '1.1.0';
 
 /**
  * Modules the IDE shares with remotely loaded plugins through its import map: a remote

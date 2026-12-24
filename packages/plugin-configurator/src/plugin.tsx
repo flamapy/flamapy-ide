@@ -1,5 +1,4 @@
 import { createElement, useEffect, useState } from 'react';
-import { saveAs } from 'file-saver';
 import JSZip from 'jszip';
 import type { FlamapyPlugin, PluginContext } from '@flamapy/ide-plugin-api';
 import {
@@ -44,13 +43,21 @@ const CONFIG_OPERATIONS = [
   { label: 'Download Configurator', value: 'downloadConfigurator' },
 ];
 
+/** What the page (or whatever runs the plugin) gives it. */
+export interface ConfiguratorHost {
+  /** The standalone flamapy.conf configurator, to which the model is added. */
+  loadStandaloneZip(): Promise<ArrayBuffer>;
+  /** The wizard's last button, when it does something else than downloading. */
+  finishLabel?: string;
+}
+
 /**
  * Interactive configuration: the wizard (a dynamic tab driven by the engine's
  * configurator session) and the configuration tree sidebar whose operations run against
  * the tree's current selection. The wizard's answer history highlights decisions in the
  * sidebar tree — shared through a tiny plugin-local observable.
  */
-export const configuratorPlugin: FlamapyPlugin = {
+export const createConfiguratorPlugin = (host: ConfiguratorHost): FlamapyPlugin => ({
   manifest: {
     id: 'flamapy.configurator.plugin',
     name: 'Interactive Configurator',
@@ -80,6 +87,8 @@ export const configuratorPlugin: FlamapyPlugin = {
       return createElement(Wizard, {
         call: (action: string, data?: unknown) => worker.call(action, data),
         setHistory,
+        saveFile: ctx.shell.files.save,
+        finishLabel: host.finishLabel,
       });
     }
 
@@ -130,9 +139,7 @@ export const configuratorPlugin: FlamapyPlugin = {
     async function downloadConfiguratorZip(): Promise<void> {
       const zip = new JSZip();
       try {
-        const response = await fetch(`${import.meta.env.BASE_URL}assets/flamapy.conf.zip`);
-        if (!response.ok) throw new Error('Failed to load base.zip');
-        const baseZip = await JSZip.loadAsync(await (await response.blob()).arrayBuffer());
+        const baseZip = await JSZip.loadAsync(await host.loadStandaloneZip());
         baseZip.forEach((relativePath, file) => zip.file(relativePath, file.async('arraybuffer')));
         const featureModel = new File(
           [ctx.shell.documents.getText()],
@@ -140,7 +147,7 @@ export const configuratorPlugin: FlamapyPlugin = {
           { type: 'text/plain' },
         );
         zip.file(`models/${featureModel.name}`, featureModel);
-        saveAs(await zip.generateAsync({ type: 'blob' }), 'configurator.zip');
+        await ctx.shell.files.save('configurator.zip', await zip.generateAsync({ type: 'blob' }));
       } catch (error) {
         console.error('Error processing ZIP:', error); // eslint-disable-line no-console
         ctx.shell.output.show(
@@ -204,4 +211,4 @@ export const configuratorPlugin: FlamapyPlugin = {
       }),
     );
   },
-};
+});

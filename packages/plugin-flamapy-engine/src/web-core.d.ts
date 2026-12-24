@@ -22,18 +22,22 @@ declare module '@flamapy/web-core' {
     restart(): void;
     terminate(): void;
   }
-  export function createWorkerClient(options?: {
-    workerUrl?: string;
-    createWorker?: (url: string) => Worker;
+  /** Absolute addresses of what the worker loads; the last two are folders. */
+  export interface EngineAssets {
+    loader: string;
+    bridge: string;
+    pyodide: string;
+    wheels: string;
+  }
+  export function createWorkerClient(options: {
+    createWorker: () => Worker;
+    assets: () => EngineAssets;
     pluginChoices?: () => Record<string, boolean>;
   }): WorkerClient;
 
   export const WASM: string;
   export const REST: string;
-  export function loadBackend(): string;
-  export function saveBackend(backend: string): void;
-  export function loadRestUrl(): string;
-  export function saveRestUrl(url: string): void;
+  export const DEFAULT_REST_URL: string;
   export function executeRestOperationWithProvenance(options: {
     baseUrl: string;
     method: string;
