@@ -60,7 +60,7 @@ describe('validateManifest', () => {
 
   it('requires engines.pluginApi for remote plugins only', () => {
     expect(validateManifest(minimal, { remote: true })).toEqual([
-      "engines.pluginApi is required for remote plugins (e.g. '^1.2.0')",
+      "engines.pluginApi is required for remote plugins (e.g. '^1.3.0')",
     ]);
     expect(
       validateManifest({ ...minimal, engines: { pluginApi: '^1.0.0' } }, { remote: true }),
@@ -76,7 +76,7 @@ describe('compatibilityProblem', () => {
 
   it('explains an unsatisfied or invalid range', () => {
     expect(compatibilityProblem({ ...minimal, engines: { pluginApi: '^2.0.0' } })).toBe(
-      "Plugin 'acme.tool' requires plugin API ^2.0.0, but this IDE provides 1.2.0.",
+      "Plugin 'acme.tool' requires plugin API ^2.0.0, but this IDE provides 1.3.0.",
     );
     expect(compatibilityProblem({ ...minimal, engines: { pluginApi: 'two' } })).toMatch(
       /invalid engines\.pluginApi range 'two'/,

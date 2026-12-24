@@ -167,6 +167,33 @@ export interface AnalysisService {
 export const Analysis = serviceId<AnalysisService>('flamapy.engine.analysis');
 
 // ---------------------------------------------------------------------------------
+// Changes of the model
+// ---------------------------------------------------------------------------------
+
+/**
+ * Changes the model by editing its text: the rest of it stays as it is, and each change is
+ * one step for undo. A change fails, with a message for the user, when the model is not valid
+ * or would not be after it.
+ */
+export interface ModelEditorService {
+  /** Why a feature cannot have this name (`current` is the one it has now), if so. */
+  nameProblem(name: string, current?: string): string | undefined;
+  /** The group where a feature is: `mandatory`, `optional`, `or`, `alternative`, `[1..2]`. */
+  groupOf(feature: string): string | undefined;
+  /** Below `parent`, in its last group of that kind or in a new one. */
+  addFeature(parent: string, name: string, group: string): Promise<void>;
+  /** In the constraints too. */
+  renameFeature(feature: string, newName: string): Promise<void>;
+  /** Only for a feature in a `mandatory` or `optional` group. */
+  setOptional(feature: string, optional: boolean): Promise<void>;
+  /** What `removeFeature` would delete: the features, and the constraints that name them. */
+  removalOf(feature: string): { features: string[]; constraints: string[] };
+  removeFeature(feature: string): Promise<void>;
+}
+
+export const ModelEditor = serviceId<ModelEditorService>('flamapy.engine.modelEditor');
+
+// ---------------------------------------------------------------------------------
 // Configurator sessions (the wizard drives these)
 // ---------------------------------------------------------------------------------
 

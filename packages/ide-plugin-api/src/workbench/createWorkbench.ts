@@ -35,6 +35,9 @@ export interface ShellDelegates {
   getActiveView(): string | null;
   /** Show this side panel on its side. */
   showSidebarPanel(id: string): void;
+  /** Undo and redo in the text editor. */
+  undoText(): void;
+  redoText(): void;
 }
 
 export interface Workbench {
@@ -80,7 +83,10 @@ export function createWorkbench(
   initialText = '',
   options: { host?: PluginHostOptions; saveFile?: SaveFile } = {},
 ): Workbench {
-  const documents = createDocumentStore(initialText);
+  const documents = createDocumentStore(initialText, {
+    undo: () => delegates.undoText(),
+    redo: () => delegates.redoText(),
+  });
   const services = createServiceRegistry();
 
   const views = createContributionStore<ViewDescriptor>();
@@ -96,6 +102,8 @@ export function createWorkbench(
     setActiveView: () => {},
     getActiveView: () => null,
     showSidebarPanel: () => {},
+    undoText: () => {},
+    redoText: () => {},
   };
 
   const commandHandlers = new Map<string, (args?: unknown) => unknown>();

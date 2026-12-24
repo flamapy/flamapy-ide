@@ -115,11 +115,20 @@ export interface ServiceRegistry {
 // Documents
 // ---------------------------------------------------------------------------------
 
+/** Puts `newText` in place of what is between two offsets of a text. */
+export interface TextEdit {
+  start: number;
+  end: number;
+  newText: string;
+}
+
 export interface DocumentChange {
   text: string;
   version: number;
   /** Who produced the change: 'editor', 'import', 'collab', a plugin's id, ... */
   origin: string;
+  /** What `applyEdits` changed in the text before, in order. */
+  edits?: readonly TextEdit[];
 }
 
 /** The shell-owned UVL document. Single instance today; the API leaves room for more. */
@@ -127,7 +136,19 @@ export interface DocumentStore {
   getText(): string;
   readonly version: number;
   readonly dirty: boolean;
+  /** Another text: the editor forgets what it could undo. To change this one use `applyEdits`. */
   setText(text: string, origin: string): void;
+  /**
+   * Changes parts of the text, in one step that the user can undo in the editor. The offsets
+   * are those of the current text, and the edits must not overlap. Since API 1.3.
+   */
+  applyEdits(edits: readonly TextEdit[], origin: string): void;
+  /**
+   * Undo and redo the changes of the text, whoever made them. They do nothing where there is
+   * no editor (in tests). Since API 1.3.
+   */
+  undo(): void;
+  redo(): void;
   markSaved(): void;
   onDidChange(listener: (change: DocumentChange) => void): Disposable;
 }

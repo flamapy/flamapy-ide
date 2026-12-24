@@ -1,6 +1,6 @@
 {
   "name": "@flamapy/ide-plugin-api",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "type": "module",
   "description": "The flamapy-ide plugin contract: manifest and lifecycle types, the plugin host, the typed service registry, the remote plugin loader, and a test kit (@flamapy/ide-plugin-api/testing).",
   "license": "LGPL-3.0",

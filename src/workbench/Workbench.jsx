@@ -7,7 +7,7 @@ import ActivityBar from "../components/layout/ActivityBar";
 import EditorTabs from "../components/layout/EditorTabs";
 import BottomPanel from "../components/layout/BottomPanel";
 import StatusBar from "../components/layout/StatusBar";
-import { UVLEditor, revealMarker } from "@flamapy/web-ui";
+import { UVLEditor, applyTextEdits, revealMarker } from "@flamapy/web-ui";
 import {
   WASM,
   REST,
@@ -130,6 +130,8 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
   };
   workbench.delegates.setActiveView = (id) => setCurrentView(id);
   workbench.delegates.getActiveView = () => currentViewRef.current;
+  workbench.delegates.undoText = () => void editorRef.current?.getModel()?.undo();
+  workbench.delegates.redoText = () => void editorRef.current?.getModel()?.redo();
 
   const closePluginModal = useCallback(
     (key) => setPluginModals((open) => open.filter((modal) => modal.key !== key)),
@@ -190,12 +192,13 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     workbench.notifyActiveViewChanged(currentView);
   }, [workbench, currentView]);
 
-  // Non-'editor' document writes (imports, diagram edits) land in monaco. Monaco's own
+  // Non-'editor' document writes (imports, edits of plugins) land in monaco. Monaco's own
   // changes flow the other way via UVLEditor's onContentChange below.
   useEffect(() => {
-    const subscription = workbench.documents.onDidChange(({ text, origin }) => {
+    const subscription = workbench.documents.onDidChange(({ text, origin, edits }) => {
       if (origin === "editor") return;
       const editor = editorRef.current;
+      if (editor && edits) applyTextEdits(editor, edits);
       if (editor && editor.getValue() !== text) {
         editor.setValue(text);
       }

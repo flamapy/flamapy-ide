@@ -8,10 +8,12 @@ import {
   Catalog,
   Configurator,
   EngineWorker,
+  ModelEditor,
   OPEN_BACKEND_SETTINGS,
   type ConfiguratorService,
 } from './services';
 import { markersFrom } from './markers';
+import { createModelEditor } from './modelEditor';
 import { createWorkerServices, type FlamapyEngineHost } from './workerService';
 // @ts-expect-error untyped JSX components
 import BackendSettingsModal from './ui/BackendSettingsModal.jsx';
@@ -69,6 +71,9 @@ export const createFlamapyEnginePlugin = (host: FlamapyEngineHost): FlamapyPlugi
       onError: (label, message) => ctx.shell.output.show(label, message),
     });
     ctx.subscriptions.push(ctx.services.provide(Analysis, analysis));
+    ctx.subscriptions.push(
+      ctx.services.provide(ModelEditor, createModelEditor(ctx.shell.documents, analysis)),
+    );
 
     const configurator: ConfiguratorService = {
       start: () => services.worker.call('startConfigurator'),

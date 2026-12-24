@@ -42,7 +42,7 @@ installed, following the runtime catalog.
 
 ### Versioning
 
-`PLUGIN_API_VERSION` (currently `1.2.0`) follows semver. A minor release only adds API;
+`PLUGIN_API_VERSION` (currently `1.3.0`) follows semver. A minor release only adds API;
 a major release may break plugins and is announced first.
 
 Declare the range you build against in `manifest.engines.pluginApi`, e.g. `"^1.0.0"`.
@@ -107,7 +107,9 @@ plugin can be retried.
 
 - **`ctx.shell.documents`:** the UVL document, the single source of truth for the model
   text. It offers `getText()`, `setText(text, origin)` and `onDidChange`. Tag your writes
-  with your own `origin` string, and ignore your own echo in `onDidChange`.
+  with your own `origin` string, and ignore your own echo in `onDidChange`. To change a part
+  of the text use `applyEdits(edits, origin)`, which the user can undo in the editor, and
+  `undo()` / `redo()` (since API 1.3). To change the *model*, see `ModelEditor` below.
 - **`ctx.shell.views`:** main-panel views.
   - `register({ id, title, component, dynamic?, keepMounted?, order?, onBeforeOpen? })`
     adds a view. Views render inside an error boundary, so a crash shows a fallback and
@@ -167,6 +169,7 @@ The engine provides these services. They are public API: import the ids and type
 | `flamapy.engine.worker` | `EngineWorker` | Pyodide calls, stop/restart, runtime Python-wheel installs |
 | `flamapy.engine.catalog` | `Catalog` | Capability catalog: installed backends, operations, solvers |
 | `flamapy.engine.analysis` | `Analysis` | Validation keyed to document versions, feature tree, operation dispatch (WASM/REST) |
+| `flamapy.engine.modelEditor` | `ModelEditor` | Adds, renames and removes features by editing the text, which keeps its comments and format (since API 1.3) |
 | `flamapy.engine.configurator` | `Configurator` | Interactive configuration |
 
 ## Menus and operations

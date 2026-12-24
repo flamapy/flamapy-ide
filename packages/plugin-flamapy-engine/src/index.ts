@@ -7,6 +7,7 @@ export {
   Catalog,
   Configurator,
   EngineWorker,
+  ModelEditor,
   OPEN_BACKEND_SETTINGS,
 } from './services';
 export type {
@@ -15,6 +16,7 @@ export type {
   ConfiguratorService,
   EngineWorkerService,
   FlamapyPluginInfo,
+  ModelEditorService,
   OperationAction,
   PythonPluginDescriptor,
   ValidationResult,

@@ -1,5 +1,6 @@
 export { default as UVLEditor } from "./UVLEditor";
 export { revealMarker } from "./markerRange";
+export { applyTextEdits } from "./applyTextEdits";
 export { default as FeatureModelVisualization } from "./FeatureModelVisualization";
 export { default as FeatureTree } from "./FeatureTree";
 export { default as FeatureFlowMap } from "./FeatureFlowMap";

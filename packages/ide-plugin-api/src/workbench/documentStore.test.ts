@@ -24,6 +24,21 @@ describe('document store', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it('applies edits of the current text in one change', () => {
+    const doc = createDocumentStore('one two three');
+    const listener = vi.fn();
+    doc.onDidChange(listener);
+    const edits = [{ start: 8, end: 13, newText: '3' }, { start: 0, end: 3, newText: '1' }, { start: 8, end: 8, newText: '+' }];
+    doc.applyEdits(edits, 'acme.diagram');
+    expect(doc.getText()).toBe('1 two +3');
+    expect(listener).toHaveBeenCalledExactlyOnceWith({
+      text: '1 two +3', version: 1, origin: 'acme.diagram', edits: [edits[1], edits[2], edits[0]],
+    });
+    expect(() => doc.applyEdits([{ start: 0, end: 3, newText: '' }, { start: 2, end: 4, newText: '' }], 'x')).toThrow(RangeError);
+    expect(() => doc.applyEdits([{ start: 0, end: 99, newText: '' }], 'x')).toThrow(RangeError);
+    expect(doc.getText()).toBe('1 two +3');
+  });
+
   it('tracks dirty until markSaved', () => {
     const doc = createDocumentStore();
     expect(doc.dirty).toBe(false);
