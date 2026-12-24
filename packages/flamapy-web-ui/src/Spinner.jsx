@@ -4,9 +4,9 @@ function Spinner() {
       className="spinner animate-spin w-5 h-5 border-4 border-solid border-gray-200 border-t-blue-500 rounded-full"
       role="status"
       aria-live="polite"
-      aria-label="Cargando"
+      aria-label="Loading"
     >
-      <span className="sr-only">Cargando...</span>
+      <span className="sr-only">Loading...</span>
     </div>
   );
 }

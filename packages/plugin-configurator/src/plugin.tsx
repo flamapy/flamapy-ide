@@ -147,7 +147,7 @@ export const createConfiguratorPlugin = (host: ConfiguratorHost): FlamapyPlugin 
           { type: 'text/plain' },
         );
         zip.file(`models/${featureModel.name}`, featureModel);
-        await ctx.shell.files.save('configurator.zip', await zip.generateAsync({ type: 'blob' }));
+        await ctx.shell.files.save('configurator.zip', await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }));
       } catch (error) {
         console.error('Error processing ZIP:', error); // eslint-disable-line no-console
         ctx.shell.output.show(

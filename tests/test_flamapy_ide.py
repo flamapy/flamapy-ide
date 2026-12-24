@@ -1,12 +1,14 @@
-import pytest
 import json
+import os
+
+import pytest
 from flamapy.core.exceptions import FlamaException, NoCompatibleBackendError
 from flamapy_ide import (
     process_uvl_file, execute_facade_operation,
     execute_facade_operation_with_config, feature_tree,
     execute_export_transformation,
     execute_import_transformation, get_model_information,
-    get_model_information_json,
+    get_model_information_json, get_metric, get_metric_names,
     get_configuration_distribution, get_feature_inclusion_probabilities,
 )
 
@@ -311,3 +313,29 @@ def test_auto_says_when_a_model_is_too_large_for_it(tmp_path):
     process_uvl_file(str(model))
     with pytest.raises(NoCompatibleBackendError, match='has 1101 features.*To try anyway, choose the BDD solver'):
         execute_facade_operation('configurations_number')
+
+
+@pytest.mark.parametrize('extension,content,reason', [
+    ('json', '{"a": ', 'not well formed: Expecting value: line 1 column 7'),
+    ('gfm.json', '{"a": 1}', "has no 'features'"),
+    ('xml', 'hello', 'not well formed: syntax error: line 1'),
+    ('xml', '<a></a>', 'not a feature model in the .xml format'),
+    ('fide', '<a></a>', 'No root feature found'),
+    ('afm', 'hello', 'AFM syntax error at line 1:0'),
+])
+def test_failed_import_says_why(extension, content, reason):
+    with pytest.raises(FlamaException) as error:
+        execute_import_transformation(extension, content)
+    assert reason in str(error.value)
+    assert not os.path.exists('import.' + extension)
+
+
+def test_import_of_unknown_format():
+    with pytest.raises(Exception, match='not_supported'):
+        execute_import_transformation('doc', '')
+
+
+def test_metrics_one_by_one_are_the_model_information():
+    process_uvl_file('./tests/test_models/uvlfile.uvl')
+    assert {name: json.loads(get_metric(name)) for name in json.loads(get_metric_names())} \
+        == get_model_information()

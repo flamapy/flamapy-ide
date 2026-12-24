@@ -139,6 +139,17 @@ process_uvl_file('uvlfile.uvl')
     return JSON.parse(jsonResult);
   }
 
+  // The same metrics one by one, so that a slow one does not hold the others.
+  async getMetricNames() {
+    return JSON.parse(await this.pyodide.runPythonAsync(`get_metric_names()`));
+  }
+
+  async getMetric(name) {
+    this.requireValidModel();
+    this.pyodide.globals.set("metric_name", name);
+    return JSON.parse(await this.pyodide.runPythonAsync(`get_metric(metric_name)`));
+  }
+
   async executeFacadeOperation(action) {
     this.requireValidModel();
     this.pyodide.globals.set("facade_method", action.method);

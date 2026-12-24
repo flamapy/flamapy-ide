@@ -307,7 +307,9 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
     if (selectedFile && isLoaded && !isImported && isEditorReady) {
       const reader = new FileReader();
       const fileName = selectedFile.name;
-      const fileExtension = fileName.substring(fileName.indexOf(".") + 1);
+      const fileExtension = /\.gfm\.json$/i.test(fileName)
+        ? "gfm.json"
+        : fileName.slice(fileName.lastIndexOf(".") + 1).toLowerCase();
       reader.onload = async (e) => {
         const fileContent = e.target.result;
         setInitialContent(fileContent);
@@ -327,7 +329,7 @@ function Workbench({ selectedFile, darkMode, toggleDark }) {
               label: "Import error",
               result: error.message?.includes("not_supported")
                 ? "The provided file extension is not supported. Try: .gfm.json, .afm, .fide, .json, .xml or .uvl"
-                : "There was an error importing the model. Please verify it is valid.",
+                : `${fileName} could not be imported. ${error.message ?? error}`,
             });
             setIsImported(true);
           }

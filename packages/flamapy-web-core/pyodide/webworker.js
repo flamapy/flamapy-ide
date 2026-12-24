@@ -27,6 +27,10 @@ async function handleMessage(event) {
       results = await self.flamapy.validateModel(data);
     } else if (action === "getModelInformation") {
       results = await self.flamapy.getModelInformation();
+    } else if (action === "getMetricNames") {
+      results = await self.flamapy.getMetricNames();
+    } else if (action === "getMetric") {
+      results = await self.flamapy.getMetric(data);
     } else if (action === "getPluginCatalog") {
       results = await self.flamapy.getPluginCatalog();
     } else if (action === "installPlugin") {

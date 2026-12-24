@@ -124,22 +124,33 @@ def _metric(operation):
         return _NOT_AVAILABLE
 
 
-def get_model_information():
-    model_information = dict()
+# The quick ones first: the IDE shows each as soon as it has it.
+_METRICS = {
+    'Language Level': lambda: get_language_level(fm),
+    'Average Branching Factor': lambda: _metric(fm.average_branching_factor),
+    'Leaf Number': lambda: _metric(fm.count_leafs),
+    'Estimated Number of Configurations': lambda: _metric(fm.estimated_number_of_configurations),
+    'Max Depth': lambda: _metric(fm.max_depth),
+    'Leaf Features': lambda: _metric(fm.leaf_features),
+    'Core Features': lambda: _metric(fm.core_features),
+    'Atomic Sets': lambda: _metric(fm.atomic_sets),
+}
 
-    model_information['Language Level'] = get_language_level(fm)
-    model_information['Average Branching Factor'] = _metric(fm.average_branching_factor)
-    model_information['Leaf Number'] = _metric(fm.count_leafs)
-    model_information['Estimated Number of Configurations'] = _metric(fm.estimated_number_of_configurations)
-    model_information['Max Depth'] = _metric(fm.max_depth)
-    model_information['Atomic Sets'] = _metric(fm.atomic_sets)
-    model_information['Core Features'] = _metric(fm.core_features)
-    model_information['Leaf Features'] = _metric(fm.leaf_features)
-    return model_information
+
+def get_model_information():
+    return {name: metric() for name, metric in _METRICS.items()}
 
 
 def get_model_information_json():
     return json.dumps(get_model_information())
+
+
+def get_metric_names():
+    return json.dumps(list(_METRICS))
+
+
+def get_metric(name):
+    return json.dumps(_METRICS[name]())
 
 
 def get_language_level(fm: FLAMAFeatureModel):
@@ -548,37 +559,39 @@ def execute_export_transformation(transformation: str):
     os.remove('exported_model.{}'.format(transformation))
     return result
 
+_IMPORT_READERS = {
+    'gfm.json': GlencoeReader,
+    'afm': AFMReader,
+    'fide': FeatureIDEReader,
+    'json': JSONReader,
+    'xml': XMLReader,
+    'uvl': UVLReader,
+}
+
+
 def execute_import_transformation(file_extension: str, file_content: str):
-    with open("import.{}".format(file_extension), "w") as text_file:
-        text_file.write(file_content)
-    dm = DiscoverMetamodels()
-    feature_model = False
-    match(file_extension):
-        case 'gfm.json':
-            feature_model = GlencoeReader("import.gfm.json").transform()
-            os.remove("import.gfm.json")
-        case 'afm':
-            feature_model = AFMReader("import.afm").transform()
-            os.remove("import.afm")
-        case 'fide':
-            feature_model = FeatureIDEReader("import.fide").transform()
-            os.remove("import.fide")
-        case 'json':
-            feature_model = JSONReader("import.json").transform()
-            os.remove("import.json")
-        case 'xml':
-            feature_model = XMLReader("import.xml").transform()
-            os.remove("import.xml")
-        case 'uvl':
-            feature_model = UVLReader("import.uvl").transform()
-            os.remove("import.uvl")
-    
-    if(feature_model):
-        result = dm.use_transformation_m2t(feature_model,'import.uvl')
-        os.remove("import.uvl")
-        return result
-    else:
+    reader = _IMPORT_READERS.get(file_extension)
+    if reader is None:
         raise Exception("not_supported")
+    path = "import.{}".format(file_extension)
+    with open(path, "w") as text_file:
+        text_file.write(file_content)
+    try:
+        feature_model = reader(path).transform()
+    except FlamaException:
+        raise  # says what is wrong
+    except (ValueError, SyntaxError) as error:  # of the JSON and XML parsers
+        raise FlamaException("The file is not well formed: {}.".format(error)) from error
+    except KeyError as error:
+        raise FlamaException("The file has no {}, which this format needs.".format(error)) from error
+    except Exception as error:
+        raise FlamaException("The content of the file is not a feature model in the "
+                             ".{} format.".format(file_extension)) from error
+    finally:
+        os.remove(path)
+    result = DiscoverMetamodels().use_transformation_m2t(feature_model, 'import.uvl')
+    os.remove("import.uvl")
+    return result
 
 def feature_tree(node):
     res = dict()

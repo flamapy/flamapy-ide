@@ -1,7 +1,10 @@
 /* eslint-disable react/prop-types */
 import { useState } from "react";
 
-const ModelProperties = ({ modelProperties }) => {
+const UNFINISHED = { pending: "Waiting…", running: "Computing…", stopped: "Stopped" };
+
+// metrics: [{ name, value, status: pending | running | done | stopped }]
+const ModelProperties = ({ metrics }) => {
   return (
     <div className="p-4 bg-white dark:bg-gray-800 rounded shadow-lg mt-2">
       <div className="w-full bg-green-600 text-white text-center py-3 px-4 rounded-md mb-4">
@@ -10,13 +13,15 @@ const ModelProperties = ({ modelProperties }) => {
 
 
       <div className="divide-y divide-neutral-300 dark:divide-gray-600 space-y-2">
-        {Object.entries(modelProperties).map(([key, value]) => (
-          <div key={key} className="mb-4">
-            <span className="font-bold text-neutral-900 dark:text-gray-100">{key}:</span>
-            {Array.isArray(value) ? (
+        {metrics.map(({ name, value, status }) => (
+          <div key={name} className="mb-4">
+            <span className="font-bold text-neutral-900 dark:text-gray-100">{name}:</span>
+            {status !== "done" ? (
+              <span className="ml-4 text-gray-500 dark:text-gray-400">{UNFINISHED[status]}</span>
+            ) : Array.isArray(value) ? (
               <CollapsibleList items={value} isOpenDefault={false} />
             ) : (
-              <span className="ml-4 font-mono text-[#171a1b] dark:text-gray-200">{value}</span>
+              <span className="ml-4 font-mono [overflow-wrap:anywhere] text-[#171a1b] dark:text-gray-200">{value}</span>
             )}
           </div>
         ))}
