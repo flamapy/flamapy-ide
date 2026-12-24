@@ -633,6 +633,10 @@ def feature_tree(node):
     res['attributes']['isString'] = node.is_string()
     res['attributes']['featureType'] = node.feature_type.value
     res['attributes']['attributes'] = _tree_attributes(node)
+    # How the children are grouped: they come in the same order, `size` in each relation.
+    res['attributes']['relations'] = [{'min': relation.card_min, 'max': relation.card_max,
+                                       'size': len(relation.children)}
+                                      for relation in node.get_relations()]
 
     if node.get_children():
         res['attributes']['isAlternativeGroup'] = node.is_alternative_group()

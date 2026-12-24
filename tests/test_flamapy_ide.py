@@ -195,6 +195,21 @@ def test_feature_tree_has_the_attributes(tmp_path):
     assert tree['children'][0]['attributes']['attributes'] == []
 
 
+def test_feature_tree_tells_the_groups_apart(tmp_path):
+    model = tmp_path / 'model.uvl'
+    model.write_text("features\n    A\n"
+                     "        or\n            B\n            C\n"
+                     "        alternative\n            D\n            E\n"
+                     "        optional\n            F\n"
+                     "        [2..3]\n            G\n            H\n            I\n")
+    assert json.loads(process_uvl_file(str(model)))['valid']
+    tree = feature_tree(flamapy_ide.fm.fm_model.root)
+    assert tree['attributes']['relations'] == [
+        {'min': 1, 'max': 2, 'size': 2}, {'min': 1, 'max': 1, 'size': 2},
+        {'min': 0, 'max': 1, 'size': 1}, {'min': 2, 'max': 3, 'size': 3}]
+    assert [child['name'] for child in tree['children']] == list('BCDEFGHI')
+
+
 # The catalog describes every input of an operation for the IDE's input form
 # (InputSpec kinds), with the descriptor's doc as the operation's tooltip.
 def test_plugin_catalog_input_specs():
