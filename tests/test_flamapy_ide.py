@@ -335,6 +335,7 @@ def test_distribution_of_very_many_configurations(tmp_path, n_features):
     assert chart['unit'] == 'percent'
     assert all(isinstance(share, float) for share in chart['y'])
     assert sum(chart['y']) == pytest.approx(100)
+    assert chart['descriptive_statistics']['Mean'] == pytest.approx(n_features / 2 + 1)
 
 
 def test_auto_says_when_a_model_is_too_large_for_it(tmp_path):

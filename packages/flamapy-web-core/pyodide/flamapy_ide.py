@@ -675,10 +675,7 @@ def get_configuration_distribution():
     if max(configdist) > _MAX_SAFE_INTEGER:
         total = sum(configdist)
         unit, counts = 'percent', [count * 100 / total for count in configdist]
-    try:
-        dist_stats = {e: round(v, 2) for e, v in descriptive_statistics(configdist).items()}
-    except OverflowError:  # flamapy-bdd 3.0.0.dev1, with counts that no float can hold
-        dist_stats = None
+    dist_stats = {e: round(v, 2) for e, v in descriptive_statistics(configdist).items()}
     return {'x': list(range(len(configdist))), 'y': counts, 'unit': unit,
             'descriptive_statistics': dist_stats,
             'provenance': _provenance(envelope)}
