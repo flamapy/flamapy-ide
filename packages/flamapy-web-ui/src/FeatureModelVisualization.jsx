@@ -318,7 +318,7 @@ export default function FeatureModelVisualization({ treeData, constraints, saveF
   };
 
   return (
-    <div ref={containerRef} className="w-full h-full relative mb-2 mt-2">
+    <div ref={containerRef} className="w-full h-full relative mb-2 mt-2 dark:bg-gray-200">
       <div className="absolute top-4 left-4 flex flex-col items-start z-10">
         <button
           onClick={exportSVG}
