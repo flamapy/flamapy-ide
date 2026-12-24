@@ -17,7 +17,7 @@ export function useShareLinks({ getText, ensureValidated }) {
       setTimeout(() => setShareMessage(""), 3000);
       return;
     }
-    const url = new URL("/editor", window.location.href);
+    const url = new URL(`${import.meta.env.BASE_URL}editor`, window.location.href);
     url.searchParams.set("model", encoded);
     try {
       await navigator.clipboard.writeText(url.toString());
@@ -41,7 +41,7 @@ export function useShareLinks({ getText, ensureValidated }) {
       setTimeout(() => setUvlhubMessage(""), 3000);
       return;
     }
-    const rawEndpoint = new URL("/raw/model.uvl", window.location.href);
+    const rawEndpoint = new URL(`${import.meta.env.BASE_URL}raw/model.uvl`, window.location.href);
     rawEndpoint.searchParams.set("model", encoded);
     const uvlhubBase = import.meta.env.VITE_UVLHUB_URL || "https://www.uvlhub.io";
     const uvlhubUrl = new URL("/dataset/import/", uvlhubBase);
