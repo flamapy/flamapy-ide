@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run && npm run typecheck",
+    "test:e2e": "playwright test",
     "preview": "vite preview",
     "collab:server": "node server/collab-server.js",
     "typecheck": "tsc --noEmit"
@@ -35,6 +36,7 @@
     "yjs": "^13.6.18"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/react": "^16.3.2",
     "@types/file-saver": "^2.0.7",
     "@types/react": "^18.3.3",

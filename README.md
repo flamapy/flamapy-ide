@@ -321,6 +321,14 @@ pip install public/flamapy/flamapy_configurator-2.0.1-py3-none-any.whl
 pytest --cov=flamapy_ide tests/
 ```
 
+The frontend tests are `npm test`. The browser tests run the built IDE with the real engine
+in your installed Google Chrome:
+
+```bash
+npm run build
+npm run test:e2e
+```
+
 ### Wheel management
 
 The Python side of the engine is in `packages/flamapy-web-core/pyodide/`: the worker, its loader and `flamapy_ide.py`. The wheels served to Pyodide are stored in `public/flamapy/`. To update them after changing versions in the Makefile:
