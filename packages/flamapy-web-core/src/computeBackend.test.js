@@ -126,6 +126,22 @@ describe("REST transport", () => {
     expect((await run({})).provenance).toBeUndefined();
   });
 
+  it("keeps all the digits of the integers that JavaScript would round", async () => {
+    const display = async (body) => {
+      fetch.mockResolvedValue({ ok: true, status: 200, text: async () => body, headers: new Headers() });
+      return executeRestOperation({ baseUrl: "https://x", method: "m", modelText: "features" });
+    };
+    const count = (2n ** 15000n).toString();
+    expect(await display(count)).toBe(count);
+    expect(await display("9007199254740993")).toBe("9007199254740993");
+    expect(await display("9007199254740991")).toBe(9007199254740991);
+    expect(await display("0.3333333333333333")).toBe(1 / 3);
+    expect(await display("1e+300")).toBe(1e300);
+    expect(await display(`{"A": ${count}, "n": -90071992547409930}`)).toEqual([`A: ${count}`, "n: -90071992547409930"]);
+    const names = ["id 12345678901234567890", 'a \\" 12345678901234567890, 3'];
+    expect(await display(JSON.stringify(names))).toEqual(names);
+  });
+
   it("treats a 404 as a null facade result (renders the explanation)", async () => {
     mockResponse({ error: "not computable" }, { status: 404 });
     const result = await executeRestOperation({

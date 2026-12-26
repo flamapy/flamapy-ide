@@ -93,6 +93,19 @@ function provenanceFrom(headers) {
   };
 }
 
+// A string, or a number whole (so the digits inside a string are left alone).
+const STRING_OR_NUMBER = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+
+// JSON.parse, with the integers that a JavaScript number cannot hold as strings of digits:
+// counts of configurations often are, and would be rounded or become Infinity.
+function parseKeepingDigits(json) {
+  return JSON.parse(
+    json.replace(STRING_OR_NUMBER, (token) =>
+      /^-?\d+$/.test(token) && !Number.isSafeInteger(Number(token)) ? `"${token}"` : token
+    )
+  );
+}
+
 // Returns { value, provenance }.
 async function postOperation(baseUrl, method, modelText, fields, files) {
   const form = new FormData();
@@ -135,7 +148,7 @@ async function postOperation(baseUrl, method, modelText, fields, files) {
     }
     throw new Error(`REST API error ${response.status}: ${message}`);
   }
-  return { value: JSON.parse(body), provenance: provenanceFrom(response.headers) };
+  return { value: parseKeepingDigits(body), provenance: provenanceFrom(response.headers) };
 }
 
 // Run a plain analysis operation (scalar args only) against the REST API.
