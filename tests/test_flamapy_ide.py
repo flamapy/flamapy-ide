@@ -253,6 +253,16 @@ def test_execute_facade_operation_with_data():
     assert both['data'] == {'core': ['A'], 'dead': []}
 
 
+# Python writes no integer of more than 4,300 digits unless it is told to.
+def test_counts_have_more_digits_than_python_allows_by_default(tmp_path):
+    model = tmp_path / 'large.uvl'
+    model.write_text('features\n\tRoot\n\t\toptional\n' + ''.join(f'\t\t\tF{i}\n' for i in range(15000)))
+    process_uvl_file(str(model))
+    count = json.loads(execute_facade_operation('estimated_number_of_configurations', '{}', False, True))
+    assert count['value'] == str(2 ** 15000)
+    assert json.loads(execute_facade_operation('estimated_number_of_configurations')) == 2 ** 15000
+
+
 # A list of records (e.g. from a plugin operation) is a table with a column per key.
 def test_records_as_view():
     from flamapy_ide import _result_view

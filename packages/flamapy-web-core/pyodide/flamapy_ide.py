@@ -1,4 +1,4 @@
-import json, math, os, re, warnings
+import json, math, os, re, sys, warnings
 from flamapy.interfaces.python import FLAMAFeatureModel
 from antlr4 import CommonTokenStream, FileStream
 from uvl.UVLCustomLexer import UVLCustomLexer
@@ -11,6 +11,10 @@ from flamapy.metamodels.configurator_metamodel.transformation import FmToConfigu
 from flamapy.metamodels.fm_metamodel.operations import FMLanguageLevel
 from flamapy.metamodels.fm_metamodel.models import AttributeType
 from flamapy.metamodels.configuration_metamodel.models import Configuration
+
+# Python refuses to write integers of more than 4,300 digits, and large models have more
+# configurations than that.
+sys.set_int_max_str_digits(0)
 
 try:
     from flamapy.metamodels.z3_metamodel.transformations import FmToZ3
